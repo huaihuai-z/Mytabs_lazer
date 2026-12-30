@@ -1,0 +1,7 @@
+{
+  "name": "mytabs-pulse",
+  "productName": "MyTabs Pulse",
+  "private": true,
+  "version": "0.68.1",
+  "main": "main.js"
+}

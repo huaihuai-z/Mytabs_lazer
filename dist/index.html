@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="dark">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>MyTabs Pulse</title>
+      <script type="module" crossorigin src="/assets/index-k5INSOEK.js"></script>
+      <link rel="modulepreload" crossorigin href="/assets/alphaTab-C3SsON3t.js">
+      <link rel="modulepreload" crossorigin href="/assets/app-B1eR-ll0.js">
+      <link rel="modulepreload" crossorigin href="/assets/icon-BV6qH6Pl.js">
+      <link rel="modulepreload" crossorigin href="/assets/auth-client-9BYWvY50.js">
+      <link rel="stylesheet" crossorigin href="/assets/auth-client-C2_nLSSb.css">
+      <link rel="stylesheet" crossorigin href="/assets/index-Bn5IAQV2.css">
+    </head>
+    <body>
+        <div id="app"></div>
+        <script>
+        try {
+            const appConfigElement = document.getElementById("app-config");
+            if (!appConfigElement) {
+                throw new Error("App config element not found");
+            }
+            const config = JSON.parse(appConfigElement.textContent);
+            window.isDemo = config.isDemo;
+        } catch (e) {
+            window.isDemo = false;
+        }
+        </script>
+    </body>
+</html>
