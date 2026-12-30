@@ -35,9 +35,9 @@ jobs:
             out/MyTabs-Pulse-*-win-x64.zip.sha256
           if-no-files-found: error
           retention-days: 14
-  draft:
+  publish:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Prepare MyTabs Pulse v0.68.1 release draft'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '23cf09742fcf55071d0d905fb116b26ff579cfc5' && github.event.head_commit.message == 'Release MyTabs Pulse v0.68.1 for Windows x64'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,7 +50,7 @@ jobs:
         with:
           name: MyTabs-Pulse-Windows-x64
           path: package
-      - name: Check archive and save unpublished draft
+      - name: Verify and publish the first Windows release
         working-directory: package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,5 +58,22 @@ jobs:
           set -euo pipefail
           zip=MyTabs-Pulse-0.68.1-win-x64.zip
           tr -d '\r' < "$zip.sha256" | sha256sum -c -
-          gh release create v0.68.1 "$zip" "$zip.sha256" --draft --target "$GITHUB_SHA" \
-            --title 'MyTabs Pulse v0.68.1 · Windows x64' --notes-file ../docs/RELEASE-v0.68.1.md
+          unzip -tq "$zip"
+          unzip -Z1 "$zip" > entries.txt
+          grep -Fx 'MyTabs-Pulse-0.68.1-win-x64/MyTabs-Pulse.exe' entries.txt
+          grep -Fx 'MyTabs-Pulse-0.68.1-win-x64/resources/backend/mytabs-server.exe' entries.txt
+          if grep -Ei '(^|/)(data|covers|\.env|\.git|node_modules)(/|$)|\.(gp[0-9]?|db|mp3|wav|pem)$' entries.txt; then exit 1; fi
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          id=$(gh api "$repo/releases" --jq '.[] | select(.draft and .tag_name == "v0.68.1" and .target_commitish == "fe055eebd5e4fc1ae8e34f465d544f3a11ab3b3e") | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh release upload v0.68.1 "$zip" "$zip.sha256" --clobber
+          gh api "$repo/releases/$id" > draft.json
+          jq -e '.draft and (.assets | length == 2)' draft.json
+          for asset in "$zip" "$zip.sha256"; do
+            digest=$(sha256sum "$asset" | cut -d' ' -f1)
+            jq -e --arg name "$asset" --arg hash "sha256:$digest" '.assets[] | select(.name==$name and .state=="uploaded" and .digest==$hash)' draft.json
+          done
+          gh api --method PATCH "$repo/releases/$id" -f target_commitish="$GITHUB_SHA" \
+            -f name='MyTabs Pulse v0.68.1 · Windows x64' -F body=@../docs/RELEASE-v0.68.1.md \
+            -F draft=false -F prerelease=false --jq .html_url

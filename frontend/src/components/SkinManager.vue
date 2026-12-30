@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             <div class="skin-now-preview" :class="kind === 'score' ? 'mini-sheet' : 'mini-lobby'" aria-hidden="true">
               <template v-if="kind === 'score'">
                 <div class="mini-snow">✦ <i>·</i> ❄</div>
-                                <div class="mini-title"><b>{{ current.name.split(' · ')[0] }}</b><span>{{ current.id === 'sea-breeze' ? 'SEA BREEZE' : current.id === 'noel' ? 'NOEL PAPER' : 'MYTABS' }}</span></div>
+                                <div class="mini-title"><b>{{ current.name.split(' · ')[0] }}</b><span>MYTABS</span></div>
                 <div class="mini-staff" v-for="n in 3" :key="n">
                   <i v-for="s in 5" :key="s"></i>
                   <b v-for="x in [15, 30, 44, 63, 77, 86]" :key="x" :style="{ left: x + '%', top: ((x + n) % 23) + 'px' }">{{ (x + n) % 7 }}</b>
@@ -171,13 +171,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             <div><b>{{ dragging ? '松开即可导入' : '导入自己的皮肤' }}</b><span>点击选择或拖入 <code>.mytabskin</code> / <code>.json</code> · 最大 128 KB · 同 id 再次导入会直接替换</span></div>
             <span class="skin-import-btn">选择文件</span>
           </div>
-          <p class="skin-hint">皮肤文件只包含名称、作者、介绍与 13 个十六进制色值，不含脚本，不会上传任何数据。{{ kind === 'score' ? ' 为保证读谱，paper 需为深色（亮度 ≤ 0.13）或浅色（≥ 0.55），且 ink/paper 对比度不低于 7:1。' : '' }} 把内置皮肤导出后改色值，是最快的制作方式。</p>
+          <p class="skin-hint">皮肤文件只包含名称、作者、介绍与 13 个十六进制色值，不含脚本，不会上传任何数据。{{ kind === 'score' ? ' 为保证读谱，paper 需为深色（亮度 ≤ 0.13）或浅色（≥ 0.55），且 ink/paper 对比度不低于 7:1。' : '' }} 导出内置皮肤后，请修改 id、name 和色值再导入。</p>
           <div v-if="notice" class="skin-notice" :class="{ error: noticeIsError }" role="status">{{ notice }}</div>
         </div>
 
         <footer class="skin-foot">
           <button class="skin-soft-btn" :disabled="current.id === SKIN_DEFAULT_ID[kind]" @click="restoreDefault">恢复默认皮肤</button>
-          <span>导入文件会保存在本机浏览器</span>
+          <span>导入文件会保存在本机</span>
           <button class="skin-primary-btn" @click="close">完成</button>
         </footer>
       </section>

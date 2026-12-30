@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.68.1 — Unreleased
+## 0.68.1 — 2026-12-30
 
 - Use the MyTabs icon palette for navigation, library actions, import and settings. Keep difficulty and notation colors independent.
-- Retain Windows packages and checksums in CI only after the desktop smoke test succeeds. Never publish releases automatically.
+- Use a single Pulse Violet theme for library and score, with local JSON skin import and export.
+- Verify the Electron runtime, packaged app, extracted app and archive checksum before release.
 
 ## 0.68.0 — Unreleased
 

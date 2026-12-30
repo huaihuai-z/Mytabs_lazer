@@ -24,7 +24,7 @@ import { difficultyTier, difficultyLabel, difficultyTitle } from "../difficulty.
 import { songZh, artistZh } from "../media.js";
 import { activeSkin, fullPalette, applySkinToDocument, isLightPalette } from "../skins.ts";
 import SkinManager from "../components/SkinManager.vue";
-import NoelArt from "../components/NoelArt.vue";
+
 
 import { entry, beginEntry, endEntry } from "./scoreEntry.ts";
 import { applyGuitarPitch } from "./guitarPitch.mjs";
@@ -62,7 +62,7 @@ export default defineComponent({
 
     youtubePlayer: null,
 
-    components: { FontAwesomeIcon, BDropdownDivider, BDropdownItem, BDropdown, SkinManager, NoelArt },
+    components: { FontAwesomeIcon, BDropdownDivider, BDropdownItem, BDropdown, SkinManager },
     emits: ["setFixedHeader"],
     data() {
         return {
@@ -1796,9 +1796,10 @@ export default defineComponent({
                 5: alphaTab.model.Color.fromJson("#326D4B"),
                 6: alphaTab.model.Color.fromJson("#765080"),
             };
-            if (this.scoreSkinId === "sea-breeze") {
-                ["#B4413A", "#8A5A0B", "#18589B", "#75419C", "#007259", "#98416C", "#30546C", "#575434"]
-                    .forEach((hex, i) => { printInks[i+1] = alphaTab.model.Color.fromJson(hex); });
+
+            if (this.scoreSkinId === "pulse-violet") {
+                ["#FFC7AA", "#FFDA95", "#99DEEE", "#C9B3FF", "#9ADAC9", "#F0AFD8", "#C3CFFF", "#DAD5FB"]
+                    .forEach((hex, i) => { baseColors[i+1] = alphaTab.model.Color.fromJson(hex); });
             }
             const usePrintInks = this.setting.noteColor !== "none" && isLightPalette(this.skinPalette);
             const tupletColor = alphaTab.model.Color.fromJson(this.skinPalette.highlight);
@@ -1809,7 +1810,7 @@ export default defineComponent({
                     let stringColors = usePrintInks ? { ...printInks } : { ...baseColors };
 
                     // Coloring 5string bass line for louis-bass-v
-                    if (this.scoreSkinId !== "sea-breeze" && this.setting.noteColor === "louis-bass-v" && staff.stringTuning?.tunings?.length === 5) {
+                    if (this.scoreSkinId !== "pulse-violet" && this.setting.noteColor === "louis-bass-v" && staff.stringTuning?.tunings?.length === 5) {
                         stringColors = {
                             1: alphaTab.model.Color.fromJson("#b1da68"),
                             2: alphaTab.model.Color.fromJson("#bf3732"),
@@ -2693,34 +2694,11 @@ export default defineComponent({
                     <span class="hero-key" v-if="keySignature && setting.showKeySignature"><font-awesome-icon :icon='["fas", "music"]' /> {{ keySignature }}</span>
                 </div>
             </div>
-            <svg v-if="scoreSkin.id === 'sea-breeze'" class="coast" aria-hidden="true" viewBox="0 0 480 122" fill="none">
-                <defs>
-                    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#70CFCD"/><stop offset="1" stop-color="#C5EFED"/></linearGradient>
-                    <linearGradient id="haze"><stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/><stop offset=".84" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-                    <mask id="coast-mask"><rect width="480" height="122" fill="url(#haze)"/></mask>
-                </defs>
-                <g mask="url(#coast-mask)">
-                    <circle cx="191" cy="47" r="30" fill="#FFD599"/>
-                    <path d="M0 68L48 53 82 59 129 40 143 42 170 55 200 60 259 49 271 51 314 60 363 38 394 43 425 31 480 53V77H0Z" fill="#B3DEE1"/>
-                    <path d="M0 48L69 55 101 48 123 53 162 68 199 73H0ZM306 73L343 56 366 57 389 46 407 42 445 50 480 45V73Z" fill="#66B8BA"/>
-                    <path d="M0 68H480V122H0Z" fill="url(#sea)"/>
-                    <path d="M0 61L94 65 128 72H0ZM363 74L405 58 441 56 480 50V74Z" fill="#328F93"/>
-                    <path d="M157 73h68m-51 6h36m-43 6h26m-6 7h18m-25 8h10" stroke="#FFF0CD" stroke-width="2.6" stroke-linecap="round"/>
-                    <path d="M93 80h42m-76 6h28m152 17h54m43-20h24m-14 8h58m-288 16h43m-45-65h54m63-16h25m-11 3h50" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
-                    <path d="M282 27V84" stroke="#215769" stroke-width="2"/>
-                    <path d="M279 29Q258 64 241 78L279 75Z" fill="#FFFDF3"/>
-                    <path d="M285 42L314 79 285 75Z" fill="#FFF"/>
-                    <path d="M282 27L265 32 282 35Z" fill="#ED7852"/>
-                    <path d="M242 82H320L311 89H253Z" fill="#185365"/>
-                    <path d="M253 89H312L307 92H260Z" fill="#F49765"/>
-                    <path d="M243 95H325M269 99H306M302 104H316" stroke="white" stroke-width="2" stroke-linecap="round"/>
-                    <path d="M313 22q7-2 12 4 3-8 12-9m-3 19q5-1 8 3 2-5 9-6m-236-6q5-1 8 3 4-6 10-6" stroke="#376D7E" stroke-width="2" stroke-linecap="round"/>
-                </g>
+            <svg v-if="scoreSkinId === 'pulse-violet'" class="pulse-ribbons" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true">
+                <path v-for="i in 9" :key="i" :d="'M0 '+(66+i*6)+' C170 122 170 '+(-55+i*10)+' 295 '+(55+i*5)+' S450 78 520 '+(12+i*4)" />
             </svg>
-
-            <NoelArt v-if="scoreSkin.id === 'noel'" class="noel-hero-art" />
             <div class="hero-side">
-                <div class="hero-stat coast-time" v-if="scoreSkinId === 'sea-breeze'"><span>进度</span><strong>{{ transportTickText }} <small>/ {{ transportEndText }}</small></strong></div>
+                <div class="hero-stat pulse-time" v-if="scoreSkinId === 'pulse-violet'"><span>进度</span><strong>{{ transportTickText }} <small>/ {{ transportEndText }}</small></strong></div>
                 <div v-else class="hero-stat voice-stat"><span>当前声部</span><strong>{{ currentTrack?.name || "—" }}</strong></div>
                 <div class="hero-stat"><span>小节</span><strong><em>{{ String(liveBar || 1).padStart(2, "0") }}</em><small>/ {{ barCount || "—" }}</small></strong></div>
                 <div class="hero-stat beat-stat"><span>拍点</span><strong>{{ liveBeatNumber || "—" }}</strong></div>
@@ -2747,7 +2725,7 @@ export default defineComponent({
                             <strong>{{ track.name }}</strong>
                             <small>{{ trackSoundLabel(track) }}<template v-if="soloTrackID === track.id"> · 独奏</template><template v-if="muteTrackList[track.id]"> · 已静音</template></small>
                         </span>
-                        <span v-if="scoreSkinId === 'sea-breeze'" class="voice-viewing">{{ voiceStatus }}</span>
+                        <span v-if="scoreSkinId === 'pulse-violet'" class="voice-viewing">{{ voiceStatus }}</span>
                         <span v-else class="voice-viewing">查看中</span>
                     </button>
                     <div class="voice-controls">
@@ -2793,7 +2771,7 @@ export default defineComponent({
         </section>
 
         <section class="score-stage" :class="{ 'is-loading': !ready }">
-            <div v-if="scoreSkinId !== 'sea-breeze'" class="stage-topline">
+            <div v-if="scoreSkinId !== 'pulse-violet'" class="stage-topline">
                 <div class="stage-voice">
                     <span class="voice-orb" :class="{ live: voiceIsSounding }"><i></i></span>
                     <div>
@@ -2801,7 +2779,7 @@ export default defineComponent({
                         <strong>{{ currentTrack?.name || "正在载入…" }}</strong>
                     </div>
                 </div>
-                <NoelArt v-if="scoreSkin.id === 'noel'" compact class="noel-stage-art" />
+
                 <div class="stage-transport-readout">
                     <span class="voice-state" :class="{ live: voiceIsSounding, off: playing && !voiceIsAudible }"><i></i>{{ voiceStatus }}</span>
                     <span class="transport-clock"><b>{{ transportTickText }}</b><i>/</i>{{ transportEndText }}</span>
@@ -3032,21 +3010,7 @@ $dock-height: 96px;
     transform: rotate(-4deg);
 }
 
-.score-page[data-skin="noel"] .score-bg i:nth-child(3) {
-    background-image:
-        radial-gradient(ellipse 2px 2px at 30% 20%, #fff 50%, transparent 65%),
-        radial-gradient(ellipse 1.5px 1.5px at 70% 60%, #fff 50%, transparent 65%),
-        radial-gradient(circle at 12% 72%, #fff 0 1.2px, transparent 2px),
-        radial-gradient(circle at 88% 34%, var(--sk-accent) 0 1.4px, transparent 2.2px);
-    background-size: 317px 281px, 191px 173px, 251px 229px, 337px 307px;
-    opacity: 0.42;
-    animation: snowDrift 28s linear infinite alternate;
-}
 
-@keyframes snowDrift {
-    from { transform: translate3d(0, -12px, 0); }
-    to { transform: translate3d(-26px, 28px, 0); }
-}
 
 /* ---------- Top bar ---------- */
 .score-topbar {
@@ -3348,13 +3312,7 @@ $dock-height: 96px;
     overflow: hidden;
 }
 
-.score-page[data-skin="noel"] .score-stage {
-    border-color: color-mix(in srgb, var(--sk-accent) 22%, var(--sk-border));
-    box-shadow:
-        0 32px 90px rgba(0, 0, 0, 0.42),
-        0 0 0 1px color-mix(in srgb, var(--sk-accent) 7%, transparent) inset,
-        0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset;
-}
+
 
 .stage-topline {
     display: flex;
@@ -4874,939 +4832,67 @@ $dock-height: 96px;
     }
 }
 
-/* ---------- 初雪 · Noel Paper: a quiet printed-music room ---------- */
-.score-page[data-skin="noel"] {
-    background: #EDE7DB;
-    color: #25312C;
-}
 
-.score-page[data-skin="noel"]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 3px;
-    z-index: 4;
-    background: linear-gradient(90deg, #2F6B54 0 66%, #B58A45 66% 68%, #A6382E 68% 100%);
-}
-
-.score-page[data-skin="noel"] .score-bg {
-    background:
-        radial-gradient(ellipse 70% 42% at 50% -10%, #F7F2E9, transparent 70%),
-        repeating-linear-gradient(0deg, rgba(69, 55, 35, 0.018) 0 1px, transparent 1px 4px),
-        #EDE7DB;
-}
-
-.score-page[data-skin="noel"] .score-bg i,
-.score-page[data-skin="noel"] .score-bg b {
-    display: none;
-}
-
-.score-page[data-skin="noel"] .score-topbar {
-    height: 54px;
-    border-bottom-color: #CFC6B6;
-}
-
-.score-page[data-skin="noel"] .score-breadcrumb {
-    color: #5E6860;
-    font-size: 11.5px;
-    letter-spacing: 0.02em;
-}
-
-.score-page[data-skin="noel"] .score-back {
-    width: 28px;
-    height: 28px;
-    flex-basis: 28px;
-    border-color: transparent;
-    background: transparent;
-    color: #2F6B54;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.score-page[data-skin="noel"] .score-back:hover {
-    transform: none;
-    color: #A6382E;
-    background: #E4DCCE;
-}
-
-.score-page[data-skin="noel"] .crumb-label {
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: #5E6860;
-}
-
-.score-page[data-skin="noel"] .crumb-title {
-    color: #25312C;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .skin-pill {
-    height: 30px;
-    padding: 0 9px 0 5px;
-    color: #3F5F52;
-    font-size: 11px;
-    font-weight: 600;
-    border-color: transparent;
-    background: transparent;
-}
-
-.score-page[data-skin="noel"] .skin-pill i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50% 0 50% 50%;
-    background: #2F6B54;
-    box-shadow: none;
-    transform: rotate(-28deg);
-}
-
-.score-page[data-skin="noel"] .score-skin-btn,
-.score-page[data-skin="noel"] .score-ghost-btn {
-    height: 30px;
-    padding: 0 11px;
-    border-radius: 3px;
-    font-size: 11.5px;
-    font-weight: 600;
-    box-shadow: none;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.score-page[data-skin="noel"] .score-skin-btn {
-    background: transparent;
-    border: 1px solid #A6382E;
-    color: #953127;
-}
-
-.score-page[data-skin="noel"] .score-skin-btn:hover {
-    background: #A6382E;
-    color: #FFFAF0;
-    border-color: #A6382E;
-}
-
-.score-page[data-skin="noel"] .score-ghost-btn {
-    background: transparent;
-    border-color: #CFC6B6;
-    color: #34433B;
-}
-
-.score-page[data-skin="noel"] .score-ghost-btn:hover {
-    background: #E4DCCE;
-    border-color: #B8AD9B;
-    color: #25312C;
-}
-
-.score-page[data-skin="noel"] .score-hero {
-    padding: 17px 2px 13px;
-    align-items: flex-end;
-    gap: 24px;
-}
-
-/* Original hand-drawn holiday vignette: the musician, studio cat, bells and
-   tree live in the title margin; only a small garland sits in the top line.
-   Neither layer enters the notation surface. */
-.score-page[data-skin="noel"] .noel-hero-art {
-    flex: 1 1 300px;
-    min-width: 0;
-    max-width: 560px;
-    height: 118px;
-    margin: 0 auto -3px;
-    align-self: center;
-}
-
-.score-page[data-skin="noel"] .noel-stage-art {
-    flex: 0 1 330px;
-    min-width: 0;
-    height: 32px;
-    margin: 0 auto;
-    align-self: center;
-    opacity: 0.96;
-}
-
-.score-page[data-skin="noel"] .hero-copy h1 {
-    margin: 2px 0 8px;
-    font-family: Georgia, "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
-    font-size: clamp(30px, 3.1vw, 43px);
-    line-height: 1.12;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    text-shadow: none;
-}
-
-.score-page[data-skin="noel"] .hero-eyebrow {
-    gap: 6px;
-    color: #5E6860;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: none;
-}
-
-.score-page[data-skin="noel"] .hero-eyebrow > span:not(.live-pip) {
-    opacity: 0.62;
-}
-
-.score-page[data-skin="noel"] .live-pip {
-    width: 5px;
-    height: 5px;
-    background: #A6382E;
-    box-shadow: none;
-}
-
-.score-page[data-skin="noel"] .hero-sub {
-    gap: 6px 8px;
-    color: #5E6860;
-    font-size: 12px;
-}
-
-.score-page[data-skin="noel"] .hero-diff {
-    height: 23px;
-    padding: 0 8px;
-    border-radius: 3px;
-    background: #A6382E;
-    color: #FFF9EF;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .hero-diff small {
-    font-weight: 500;
-    opacity: 0.82;
-}
-
-.score-page[data-skin="noel"] .hero-side {
-    padding-bottom: 2px;
-}
-
-.score-page[data-skin="noel"] .hero-stat {
-    min-width: 68px;
-    padding: 0 14px;
-    gap: 3px;
-    border-left-color: #CFC6B6;
-}
-
-.score-page[data-skin="noel"] .hero-stat > span {
-    color: #5E6860;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-}
-
-.score-page[data-skin="noel"] .hero-stat > strong {
-    color: #25312C;
-    font-size: 17px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .hero-stat em {
-    color: #A6382E;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 23px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .hero-stat small {
-    color: #5E6860;
-    font-weight: 500;
-}
-
-.score-page[data-skin="noel"] .voice-stat strong {
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .voice-deck {
-    margin-top: 9px;
-}
-
-.score-page[data-skin="noel"] .deck-title {
-    padding: 0 2px 7px;
-}
-
-.score-page[data-skin="noel"] .deck-title > span {
-    color: #38473F;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-}
-
-.score-page[data-skin="noel"] .deck-title > span b {
-    color: #A6382E;
-    margin-left: 4px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-}
-
-.score-page[data-skin="noel"] .deck-title > small {
-    color: #5E6860;
-    font-size: 10.5px;
-}
-
-.score-page[data-skin="noel"] .voice-list {
-    gap: 7px;
-}
-
-.score-page[data-skin="noel"] .voice-more {
-    margin-top: 7px;
-
-    .vm-title {
-        color: #5E6860;
-        font-weight: 600;
-
-        em {
-            background: #E8E0D2;
-            color: #38473F;
-        }
-    }
-
-    .voice-chip {
-        height: 30px;
-        border-radius: 4px;
-        border-color: #D4CBBC;
-        background: #F4EFE5;
-        color: #2F3B35;
-
-        > i {
-            background: #A89D8E;
-        }
-
-        > small {
-            color: #6E766E;
-        }
-
-        > b {
-            color: #A6382E;
-        }
-
-        &:hover, &:focus-visible {
-            border-color: #2F6B54;
-            background: #FAF7F0;
-            box-shadow: 0 3px 10px rgba(63, 45, 26, 0.12);
-            transform: translateY(-1px);
-
-            > i {
-                background: #2F6B54;
-                box-shadow: none;
-            }
-        }
-    }
-}
-
-.score-page[data-skin="noel"] .voice-card {
-    border-radius: 4px;
-    border-color: #D4CBBC;
-    background: #F4EFE5;
-    transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.score-page[data-skin="noel"] .voice-card:hover {
-    transform: none;
-    border-color: #B9AD9B;
-    background: #F9F5ED;
-}
-
-.score-page[data-skin="noel"] .voice-card.active {
-    border-color: #2F6B54;
-    background: #FFFDF8;
-    box-shadow: inset 0 -2px 0 #2F6B54;
-}
-
-.score-page[data-skin="noel"] .voice-card.sounding::before {
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0;
-    background: #A6382E;
-    box-shadow: none;
-}
-
-.score-page[data-skin="noel"] .voice-card.muted:not(.active) {
-    opacity: 0.62;
-}
-
-.score-page[data-skin="noel"] .voice-main {
-    gap: 7px;
-    padding: 8px 5px 8px 10px;
-}
-
-.score-page[data-skin="noel"] .voice-meta strong {
-    color: #25312C;
-    font-size: 12.5px;
-    font-weight: 650;
-}
-
-.score-page[data-skin="noel"] .voice-meta small,
-.score-page[data-skin="noel"] .voice-index {
-    color: #5E6860;
-    font-size: 10px;
-    font-weight: 500;
-}
-
-.score-page[data-skin="noel"] .voice-card.active .voice-index {
-    color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .voice-index {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 11px;
-    font-style: italic;
-}
-
-.score-page[data-skin="noel"] .voice-eq i {
-    background: #8E978F;
-}
-
-.score-page[data-skin="noel"] .voice-card.sounding .voice-eq i {
-    background: #A6382E;
-}
-
-.score-page[data-skin="noel"] .voice-viewing {
-    border-radius: 2px;
-    padding: 2px 6px;
-    background: #2F6B54;
-    color: #FFFDF8;
-    font-size: 8.5px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-}
-
-.score-page[data-skin="noel"] .voice-controls {
-    gap: 3px;
-    padding: 0 6px 0 5px;
-    border-left-color: #DCD3C4;
-}
-
-.score-page[data-skin="noel"] .vc-btn {
-    width: 22px;
-    height: 22px;
-    flex-basis: 22px;
-    border-radius: 3px;
-    border-color: #D0C6B6;
-    color: #5E6860;
-    font-size: 9.5px;
-    font-weight: 650;
-}
-
-.score-page[data-skin="noel"] .vc-btn:hover {
-    color: #25312C;
-    border-color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .vc-btn.on {
-    color: #FFFDF8;
-    background: #2F6B54;
-    border-color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .vc-vol input {
-    accent-color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .voice-warning {
-    margin-top: 7px;
-    padding: 7px 11px;
-    border-radius: 3px;
-    border-color: #E0B8B0;
-    color: #843228;
-    background: #F8EAE4;
-    font-size: 10.5px;
-}
-
-.score-page[data-skin="noel"] .voice-skeleton i {
-    height: 46px;
-    border-radius: 4px;
-}
-
-.score-page[data-skin="noel"] .score-stage {
-    margin-top: 0;
-    border-radius: 3px;
-    border-color: #C9BFB0;
-    background: #FBF7EE;
-    box-shadow:
-        0 1px 2px rgba(48, 38, 22, 0.08),
-        0 10px 30px rgba(48, 38, 22, 0.07);
-}
-
-.score-page[data-skin="noel"] .stage-topline {
-    min-height: 44px;
-    padding: 8px 18px;
-    background: #F4EFE5;
-    border-bottom-color: #DDD4C4;
-}
-
-.score-page[data-skin="noel"] .stage-voice {
-    gap: 0;
-}
-
-.score-page[data-skin="noel"] .stage-voice .voice-orb {
-    display: none;
-}
-
-.score-page[data-skin="noel"] .stage-voice small {
-    color: #5E6860;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-}
-
-.score-page[data-skin="noel"] .stage-voice strong {
-    color: #25312C;
-    font-size: 13px;
-    font-weight: 650;
-}
-
-.score-page[data-skin="noel"] .stage-transport-readout {
-    gap: 13px;
-}
-
-.score-page[data-skin="noel"] .voice-state {
-    color: #5E6860;
-    font-size: 10.5px;
-    font-weight: 550;
-}
-
-.score-page[data-skin="noel"] .voice-state i {
-    width: 4px;
-    height: 4px;
-    background: #7F8A82;
-}
-
-.score-page[data-skin="noel"] .voice-state.live {
-    color: #A6382E;
-}
-
-.score-page[data-skin="noel"] .voice-state.live i {
-    background: #A6382E;
-    box-shadow: none;
-}
-
-.score-page[data-skin="noel"] .voice-state.off {
-    color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .transport-clock {
-    color: #5E6860;
-    font-size: 10.5px;
-}
-
-.score-page[data-skin="noel"] .transport-clock b {
-    color: #25312C;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .progress-track {
-    height: 2px;
-    background: #E1D9CB;
-}
-
-.score-page[data-skin="noel"] .progress-track i {
-    border-radius: 0;
-    background: #A6382E;
-    box-shadow: none;
-}
-
-.score-page[data-skin="noel"] .score-scroll {
-    padding: 16px 20px 36px;
-    scrollbar-color: #C7BDAD transparent;
-}
-
-.score-page[data-skin="noel"] .score-scroll :deep(.at-selection div) {
-    background: rgba(47, 107, 84, 0.15) !important;
-}
-
-/* The frame is positioned from a rAF clock; a transition here would lag the
-   native cursor. Only its ink colour changes, by state. */
-.score-page[data-skin="noel"] .osu-dock {
-    bottom: 14px;
-}
-
-.score-page[data-skin="noel"] .dock-inner {
-    min-height: 68px;
-    padding: 8px 12px;
-    border-radius: 9px;
-    border-color: #C9BFB0;
-    background: rgba(251, 247, 238, 0.975);
-    box-shadow:
-        0 1px 0 #FFFEFB inset,
-        0 6px 24px rgba(48, 38, 22, 0.13);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-
-.score-page[data-skin="noel"] .dock-select-btn {
-    height: 42px;
-    padding: 0 8px;
-    gap: 7px;
-    border-color: transparent;
-    border-radius: 3px;
-    background: transparent;
-}
-
-.score-page[data-skin="noel"] .dock-select-btn:hover {
-    border-color: #D8CFC0;
-    background: #F1EBE0;
-}
-
-.score-page[data-skin="noel"] .dock-select-btn > svg {
-    color: #A6382E;
-    font-size: 12px;
-}
-
-.score-page[data-skin="noel"] .dock-select-btn.compact > svg:first-child {
-    color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .dock-select-text {
-    gap: 0;
-}
-
-.score-page[data-skin="noel"] .dock-select-text small {
-    color: #5E6860;
-    font-size: 8.5px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-}
-
-.score-page[data-skin="noel"] .dock-select-text strong {
-    color: #25312C;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .dock-caret {
-    color: #7D867F !important;
-}
-
-.score-page[data-skin="noel"] .dock-transport {
-    gap: 7px;
-}
-
-.score-page[data-skin="noel"] .dock-icon-btn {
-    width: 42px;
-    height: 42px;
-    gap: 2px;
-    border-radius: 3px;
-    color: #5E6860;
-    font-size: 14px;
-    transition: color 0.15s ease, background 0.15s ease;
-}
-
-.score-page[data-skin="noel"] .dock-icon-btn:hover {
-    color: #25312C;
-    background: #EEE7DB;
-}
-
-.score-page[data-skin="noel"] .dock-icon-btn.on {
-    color: #953127;
-    background: #F1E2DA;
-}
-
-.score-page[data-skin="noel"] .dock-icon-btn.restart {
-    color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .dock-play {
-    width: 47px;
-    height: 47px;
-    flex-basis: 47px;
-    border-radius: 50%;
-    background: #A6382E;
-    color: #FFFAF0;
-    font-size: 16px;
-    box-shadow: none;
-    transition: background 0.15s ease, transform 0.12s ease;
-}
-
-.score-page[data-skin="noel"] .dock-play:hover:not(:disabled) {
-    transform: none;
-    background: #8F3026;
-}
-
-.score-page[data-skin="noel"] .dock-play:active:not(:disabled) {
-    transform: scale(0.96);
-}
-
-.score-page[data-skin="noel"] .dock-play.playing {
-    background: #2F6B54;
-    color: #FFFDF8;
-    box-shadow: none;
-}
-
-.score-page[data-skin="noel"] .dock-play.playing:hover:not(:disabled) {
-    background: #285C48;
-}
-
-.score-page[data-skin="noel"] .dock-speed {
-    gap: 2px;
-}
-
-.score-page[data-skin="noel"] .dock-speed > small {
-    color: #5E6860;
-    font-size: 8px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-}
-
-.score-page[data-skin="noel"] .dock-speed > div {
-    height: 26px;
-    gap: 1px;
-    padding: 0 3px;
-    border-color: #D8CFC0;
-    border-radius: 3px;
-    background: #FFFDF8;
-}
-
-.score-page[data-skin="noel"] .dock-speed button {
-    width: 20px;
-    height: 20px;
-    border-radius: 2px;
-    color: #5E6860;
-}
-
-.score-page[data-skin="noel"] .dock-speed button:hover {
-    background: #EEE7DB;
-    color: #25312C;
-}
-
-.score-page[data-skin="noel"] .dock-speed input {
-    width: 36px;
-    height: 20px;
-    color: #25312C;
-    font-size: 10.5px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .dock-speed b {
-    color: #5E6860;
-}
-
-.score-page[data-skin="noel"] .shortcut-hint summary {
-    width: 30px;
-    height: 30px;
-    border-color: #D8CFC0;
-    border-radius: 3px;
-    color: #5E6860;
-}
-
-.score-page[data-skin="noel"] .shortcut-hint summary:hover {
-    color: #25312C;
-    border-color: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .shortcut-hint[open] summary {
-    color: #953127;
-    background: #F1E2DA;
-    border-color: #D6AAA1;
-}
-
-.score-page[data-skin="noel"] .shortcut-hint-body {
-    border-radius: 5px;
-    border-color: #D4CBBC;
-    background: #FFFDF8;
-    box-shadow: 0 4px 18px rgba(48, 38, 22, 0.13);
-}
-
-.score-page[data-skin="noel"] .shortcut-hint-body kbd {
-    border-radius: 2px;
-    background: #F4EFE5;
-    box-shadow: 0 1px 0 #D4CBBC;
-}
-
-.score-page[data-skin="noel"] .list,
-.score-page[data-skin="noel"] .player-container {
-    border-radius: 5px;
-    border-color: #C9BFB0;
-    background: #FFFDF8;
-    box-shadow: 0 5px 22px rgba(48, 38, 22, 0.14);
-}
-
-.score-page[data-skin="noel"] .list-header small {
-    color: #2F6B54;
-    font-size: 9px;
-    font-weight: 650;
-    letter-spacing: 0.08em;
-}
-
-.score-page[data-skin="noel"] .list-header strong {
-    font-family: Georgia, "Noto Serif SC", serif;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.score-page[data-skin="noel"] .list-close {
-    border-radius: 3px;
-    border-color: transparent;
-}
-
-.score-page[data-skin="noel"] .track.item,
-.score-page[data-skin="noel"] .audio.item {
-    border-radius: 3px;
-}
-
-.score-page[data-skin="noel"] .track.item:hover {
-    background: #F4EFE5;
-}
-
-.score-page[data-skin="noel"] .track.item.active {
-    border-color: #D9AAA0;
-    background: #F6ECE6;
-}
-
-.score-page[data-skin="noel"] .track.item.active .name {
-    color: #953127;
-}
-
-.score-page[data-skin="noel"] .track.item.active .track-pip {
-    box-shadow: none;
-    background: #A6382E;
-}
-
-.score-page[data-skin="noel"] .list-button {
-    border-radius: 3px;
-    border-color: #D4CBBC;
-}
-
-.score-page[data-skin="noel"] .list-button.active {
-    color: #FFFDF8;
-    border-color: #2F6B54;
-    background: #2F6B54;
-}
-
-.score-page[data-skin="noel"] .audio.item.active {
-    color: #953127;
-    border-color: #D9AAA0;
-    background: #F6ECE6;
-}
-
-@media (max-width: 820px) {
-    .score-page[data-skin="noel"] .score-topbar {
-        height: 50px;
-    }
-
-    .score-page[data-skin="noel"] .score-hero {
-        align-items: flex-start;
-        padding-top: 13px;
-        gap: 9px;
-    }
-
-    .score-page[data-skin="noel"] .hero-side {
-        padding-bottom: 0;
-    }
-
-    .score-page[data-skin="noel"] .score-scroll {
-        padding: 12px 8px 28px;
-    }
-
-    .score-page[data-skin="noel"] .score-stage {
-        margin-top: 0;
-    }
-
-    .score-page[data-skin="noel"] .stage-topline {
-        padding: 9px 12px;
-    }
-
-    .score-page[data-skin="noel"] .dock-inner {
-        border-radius: 8px;
-    }
-
-    .score-page[data-skin="noel"] .noel-stage-art {
-        display: none;
-    }
-}
-
-@media (max-width: 1180px) {
-    .score-page[data-skin="noel"] .noel-hero-art {
-        display: none;
-    }
-}
 /* A single strip of controls, regardless of how many parts play. */
 .score-page .voice-list { grid-template-columns: minmax(0, 1fr); }
-.score-page[data-skin="sea-breeze"] {
-    --tidal-shadow: 0 8px 24px rgba(32,88,103,.075);
-    .score-bg { background: linear-gradient(165deg, #F7FCFC 0, #E3F5F3 360px, #EDF6FA 850px); }
-    .score-bg i, .score-bg b { display: none; }
-    .score-topbar { height: 50px; border-color: #CBE3E6; }
-    .score-skin-btn { color: white; box-shadow: none; }
-    .skin-pill, .score-ghost-btn, .score-back { background: #ffffffad; }
+.score-page[data-skin="pulse-violet"] {
+    .score-bg { background: radial-gradient(ellipse at 58% -15%, #403968 0%, transparent 58%), var(--sk-bg); }
+    .score-bg i, .score-bg b { display:none; }
+    .score-topbar { height:48px; border-color:#cbc4ff1f; }
     .score-hero {
-        margin-top: 12px; position: relative; overflow: hidden;
-        background: linear-gradient(108deg, #FBFEFF 12%, #D9F4F8 60%, #E6FAF6 95%);
-        border-radius: 18px; border: 1px solid #C1E2E4;
-        align-items: center; min-height: 115px; padding: 15px 22px; gap: 10px;
+        margin-top:12px; border-radius:21px; padding:14px 23px; gap:12px;
+        overflow:hidden; align-items:center; min-height:108px; border:1px solid #ccc4ff2e;
+        background:linear-gradient(114deg,#2a2849,#423a76 60%,#2c2a51);
     }
-    .coast { position:absolute; bottom:0; left:35%; width:40%; max-height:100%; pointer-events:none; }
-    .hero-copy, .hero-side { position:relative; z-index:1; }
-    .hero-copy { max-width:40%; }
-    .hero-copy h1 {
-        font-size:clamp(24px,2.2vw,35px); line-height:1.16; font-weight:750; margin:5px 0 6px;
-        letter-spacing:-.025em; text-shadow:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    .pulse-ribbons {
+        position:absolute; left:30%; bottom:0; width:47%; height:100%; pointer-events:none;
+        stroke:#c5bcff65; stroke-width:1.25; fill:none;
+        mask-image:linear-gradient(90deg,transparent,#000 36%,#000 74%,transparent);
     }
-    .hero-side { padding:10px 0; border-radius:14px; background:#ffffffc9; backdrop-filter:blur(12px); }
-    .hero-stat:first-child { border:0; }
-    .hero-stat > strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; }
-    .hero-stat em { font-size:20px; }
-    .hero-stat > span { font-size:11px; letter-spacing:.03em; }
-    .hero-sub { gap:8px; font-size:12px; }
-    .hero-diff { background:#FFF4E7; border-color:#F3D5BB; color:#98421F; }
-    .live-pip, .voice-orb, .voice-eq i, .voice-card.sounding::before { box-shadow:none; }
-    .voice-deck { margin-top:12px; }
-    .deck-title { padding-bottom:6px; }
-    .deck-title > span, .deck-title > small { font-size:12px; letter-spacing:.025em; }
-    .voice-card.active {
-        background:linear-gradient(105deg,#D2F3ED,#F9FFFF 68%);border:1px solid #8ACFC4;border-radius:14px;
-        box-shadow:none;
+    .hero-copy,.hero-side { position:relative; z-index:1; }
+    .hero-copy { max-width:54%; }
+    .hero-copy h1 {font-size:clamp(23px,2.2vw,36px);line-height:1.18;letter-spacing:-.025em;margin:4px 0 6px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+    .hero-sub {gap:9px;font-size:12px}
+    .hero-side {background:#15132980;border:1px solid #ffffff14;border-radius:18px;padding:10px 0;font-variant-numeric:tabular-nums;}
+    .hero-stat { padding:0 16px; min-width:62px; }
+    .hero-stat:first-child {border:0}
+    .hero-stat > strong {font-size:16px}
+    .hero-stat em {font-size:20px}
+    .hero-stat > span,.voice-viewing {font-size:11px;letter-spacing:.03em}
+    .voice-deck {margin-top:12px}
+    .deck-title {padding-bottom:6px}
+    .deck-title > span,.deck-title > small {font-size:12px}
+    .voice-card.active {border-radius:16px;background:linear-gradient(108deg,#393562,#272641 70%);border:1px solid #aea1ff52;box-shadow:none}
+    .voice-main {padding:8px 15px}
+    .voice-viewing {color:#ddd6ff;background:#aa99ff1f;padding:4px 11px;border-radius:20px}
+    .voice-controls {gap:7px;padding:0 15px}
+    .vc-btn {width:28px;height:28px;flex-basis:28px;font-size:12px}
+    .score-stage {margin-top:12px;border:1px solid #c1bfff24;border-radius:18px;box-shadow:0 10px 22px #09081b30}
+    .score-scroll {padding:12px 16px 32px}
+    .progress-track {height:3px;background:#393653}
+    .progress-track i {background:linear-gradient(90deg,#9085fc,#cfc4ff)}
+    .dock-inner {background:#272640f7;box-shadow:0 8px 28px #0c0b2080;border:1px solid #b9afff4a;border-radius:21px;min-height:68px;padding:8px 13px}
+    .dock-play,.score-skin-btn {background:linear-gradient(120deg,#7966df,#5947bf);color:white;box-shadow:0 3px 12px #0a082429}
+    .dock-play.playing {background:#a99aff;color:#191631}
+    .dock-icon-btn:hover,.dock-select-btn:hover {background:#c6baff1c}
+    button:focus-visible {outline:2px solid var(--sk-accent);outline-offset:-2px}
+    @media (prefers-reduced-motion:no-preference) {
+        &.is-playing .pulse-ribbons {animation:pulse-wave 6s ease-in-out infinite alternate}
+        .dock-play {transition:transform .16s ease-out}
+        .dock-play:hover {transform:scale(1.045)}
+        .dock-play:active {transform:scale(.97)}
     }
-    .voice-main { padding:8px 15px; }
-    .voice-index, .voice-viewing, .voice-meta small { color:#146865; }
-    .voice-viewing { background:#fff; border-color:#C6E5E1; font-size:11px; font-weight:600; padding:5px 11px; }
-    .vc-vol input { width:clamp(100px,10vw,155px); }
-    .voice-controls { gap:7px; padding:0 15px; }
-    .vc-btn { width:28px; height:28px; flex-basis:28px; font-size:12px; }
-    .vc-btn { color:#345967; background:#fff; }
-    .vc-btn.on, .list-button.active { background:#00776F; color:white; }
-    .voice-more { margin-top:7px; }
-    .vm-toggle, .voice-chip { border-style:solid; background:#FFFFFFBA; border-radius:10px; }
-    .voice-chip:hover, .voice-chip:focus-visible { background:white; box-shadow:var(--tidal-shadow); }
-    .score-stage { margin-top:10px; border-radius:17px; box-shadow:var(--tidal-shadow); border-color:#C3DEE1; }
-    .progress-track { height:3px; background:#E1EFF1; }
-    .progress-track i { background:linear-gradient(90deg,#44C7BD,#047C84); box-shadow:none; }
-    .score-scroll { padding:12px 16px 32px; }
-    .dock-inner, .list, .player-container, .shortcut-hint-body {
-        background:#FFFFFFF5; border-color:#C8E0E4;
-        box-shadow:0 10px 38px #18485E1C,0 2px 6px #17435709; border-radius:18px;
-    }
-    .dock-inner { min-height:68px; padding:8px 13px; }
-    .dock-select-btn, .dock-speed > div, .dock-icon-btn:hover { background:#EFF7F8; border-color:#D8EBEC; }
-    .dock-play { background:#00776F; box-shadow:0 3px 10px #00776F30; }
-    .dock-play.playing { background:#196986; }
-    .dock-icon-btn.on, .track.item.active, .audio.item.active, .guitar-tone button[aria-pressed="true"] {
-        color:#055C56; background:#D3F3ED; border-color:#85CFC7;
-    }
-    .guitar-tone { background:#F0F8F9; }
-    button:focus-visible { outline:2px solid #137B86; outline-offset:-2px; }
-    @media (max-width:1150px) {
-        .coast { width:34%; left:33%; }
-        .hero-stat { padding:2px 12px; }
-        .hero-stat.voice-stat { max-width:160px; }
-    }
-    @media (max-width:920px) and (min-width:621px) {
-        .hero-side { align-self:flex-end; }
-        .coast { width:40%; left:28%; }
-        .hero-stat { padding:2px 10px; }
-    }
-    @media (max-width:820px) {
-        .coast { left:auto; right:0; width:42%; }
-        .score-hero { align-items:flex-start; flex-direction:column; padding:12px 15px; }
-        .hero-copy { max-width:100%; }
-        .hero-side { max-width:100%; padding:6px 0; }
-        .hero-stat { margin:0; min-width:0; }
-        .hero-side { align-self:flex-start; }
-        .coast { left:auto; }
-    }
-    @media (max-width:620px) {
-        .coast { display:none; }
-        .voice-viewing { display:none; }
-        .voice-main { padding:8px; }
-        .score-scroll { padding:8px 6px 26px; }
+    @media(max-width:820px) {
+        .pulse-ribbons {display:none}
+        .score-hero {align-items:flex-start;flex-direction:column;padding:12px 16px}
+        .hero-side,.hero-copy {max-width:100%}
+        .hero-stat {padding:0 10px;min-width:0}
+        .score-scroll {padding:8px 6px 26px}
+        .voice-viewing {display:none}
     }
 }
+@keyframes pulse-wave {from {transform:translate3d(-3%,3%,0)} to {transform:translate3d(4%,-4%,0)}}
+
 
 
 .score-page .progress-track[role=slider] {
@@ -5834,7 +4920,7 @@ $dock-height: 96px;
 .dock-zoom select {height:29px;width:73px;padding:0 4px 0 8px;border:1px solid var(--sk-border);border-radius:9px;
     color:inherit;background:var(--sk-surface);font:600 12px system-ui;font-variant-numeric:tabular-nums;cursor:pointer}
 .dock-zoom select:focus-visible {outline:2px solid var(--sk-accent);outline-offset:2px}
-.score-page[data-skin="noel"] .dock-zoom select {background:#fffdf8;color:#30352f;border-radius:4px;height:26px}
+
 @media(min-width:821px) and (max-width:1280px) {
  .score-page .dock-tuning {gap:5px}
  .score-page .dock-speed button {display:none}

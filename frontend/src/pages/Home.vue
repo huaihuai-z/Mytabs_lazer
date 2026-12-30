@@ -2526,7 +2526,7 @@ animateFold() {
 </script>
 
 <template>
-    <div class="osu-ui ss pulse" :style="beatStyle" :data-scene="scene" :data-menu="playMenuOpen" :data-cold="coldStart" :data-playing="loaderOn" :class="{ 'is-ready': ready, 'compact': compactCards, 'still': !bgMotion }" @pointerover="uiHover">
+    <div class="osu-ui ss pulse" :data-skin="browseSkin.id" :style="beatStyle" :data-scene="scene" :data-menu="playMenuOpen" :data-cold="coldStart" :data-playing="loaderOn" :class="{ 'is-ready': ready, 'compact': compactCards, 'still': !bgMotion }" @pointerover="uiHover">
         <!-- fullscreen background (current set artwork) -->
         <div class="bg-wrap" aria-hidden="true">
             <div class="bg-layer" :class="{ on: bgActive === 0 }" :style="bgStyle(0)"></div>
@@ -3850,4 +3850,16 @@ animateFold() {
 .ss.pulse.still .bg-wrap .bg-layer.on::after {animation:none}
 @keyframes glass-breathe {from{transform:translate3d(-7%,3%,0)}to{transform:translate3d(8%,-6%,0)}}
 @media(prefers-reduced-motion:reduce){.ss.pulse .bg-wrap .bg-layer{transition:none!important}}
+
+.ss.pulse:not([data-skin="pulse-violet"]) {
+  --mt-primary:var(--sk-accent);
+  --mt-deep:var(--sk-bg);
+  --mt-action:linear-gradient(115deg,var(--sk-accent),var(--sk-accent-alt));
+  background:var(--sk-bg);color:var(--sk-text);
+  .bg-wrap { background:var(--sk-bg) }
+  .bg-layer { opacity:.28 }
+  .osu-bottombar,.lh-head,.search-box,.osu-topbar {background:var(--sk-surface);color:var(--sk-text)}
+  .mt-surface {background:var(--sk-accent-alt)}
+  .mt-disc {background:linear-gradient(140deg,var(--mt-primary),var(--mt-deep))}
+}
 </style>

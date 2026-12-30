@@ -2,17 +2,28 @@
 
 Windows x64 桌面吉他谱播放器，基于 [It's MyTabs](https://github.com/louislam/its-mytabs) 1.7.0 开发的独立分支。
 
-**0.68.1 候选版 · 简体中文 · 本地曲库**。Windows 便携包未签名。请仅导入你有权使用的谱面和音频。
+**0.68.1 · 简体中文 · 本地曲库**。Windows 便携包未签名。请仅导入你有权使用的谱面和音频。
 
 [下载与版本记录](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [Windows 构建](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [本版说明](docs/RELEASE-v0.68.1.md)
 
-![切换曲目时的难度主题与列表动画](docs/media/browse.webp)
+## 跟着指针练习
 
-| 曲库与技法筛选 | 导入与难度调整 |
+![六线谱内播放，细线标记当前拍点](docs/media/play.webp)
+
+[![紫韵主题完整谱面、声部控制与播放面板](docs/media/score.png)](docs/media/score.png)
+
+## 从曲库到练习
+
+| 切换曲目和难度主题 | 导入后微调星级 |
 | --- | --- |
-| ![曲库](docs/media/collection.png) | ![导入](docs/media/import.png) |
+| [![选曲](docs/media/browse.webp)](docs/media/browse.webp) | [![调整难度](docs/media/rating.webp)](docs/media/rating.webp) |
+| [查看曲库大图](docs/media/collection.png) | [查看完整导入页](docs/media/import.png) |
 
-演示使用空白谱、虚构曲名和手动星级。点击截图可放大查看。
+谱面实录使用指法练习《Violet Study》，曲库画面使用示例数据。点击可放大。演示素材不随包安装。
+
+### 设计自己的皮肤
+
+曲库与谱面共用一套内置主题「紫韵 · Pulse」。可分别在曲库的「皮肤」和谱面右上角的「更换谱面皮肤」中导出模板。保留文件里的 `kind`，修改 `id`、`name` 和 `tokens` 中的颜色后，导入对应页面即可。自定义皮肤保存在本机。
 
 ## 推荐试听曲 · Buckethead《Soothsayer (Dedicated to Aunt Suzie)》
 
@@ -26,7 +37,7 @@ Windows x64 桌面吉他谱播放器，基于 [It's MyTabs](https://github.com/l
 
 ## 下载与启动
 
-普通用户请在发布页选择 **MyTabs-Pulse-0.68.1-win-x64.zip**（发布后可用）。GitHub 的 Source code 压缩包仅含源码。将 Windows 包完整解压到可写目录，保留 resources、locales 和 DLL 文件，双击 MyTabs-Pulse.exe。无需安装开发工具。首次启动是空曲库，需要自行导入谱面。
+下载 [MyTabs-Pulse-0.68.1-win-x64.zip](https://github.com/huaihuai-z/Mytabs_lazer/releases/download/v0.68.1/MyTabs-Pulse-0.68.1-win-x64.zip)。GitHub 的 Source code 压缩包仅含源码。将 Windows 包完整解压到可写目录，保留 resources、locales 和 DLL 文件，双击 MyTabs-Pulse.exe。无需安装开发工具。首次启动是空曲库，需要自行导入谱面。
 
 ## 使用
 

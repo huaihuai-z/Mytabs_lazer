@@ -32,7 +32,7 @@ export interface SkinDefinition {
 }
 
 export const SKIN_KIND_LABEL: Record<SkinKind, string> = { browse: "浏览皮肤", score: "谱面皮肤" };
-export const SKIN_DEFAULT_ID: Record<SkinKind, string> = { browse: "aqua-lazer", score: "sea-breeze" };
+export const SKIN_DEFAULT_ID: Record<SkinKind, string> = { browse: "pulse-violet", score: "pulse-violet" };
 
 const PALETTE_KEYS: (keyof SkinPalette)[] = [
   "bg", "surface", "raised", "text", "muted", "accent", "accentAlt", "border",
@@ -45,60 +45,18 @@ const CSS_VAR: Record<keyof SkinPalette, string> = {
   highlight: "--sk-highlight", paper: "--sk-paper", ink: "--sk-ink", subInk: "--sk-sub-ink", staffLine: "--sk-staff-line",
 };
 
-const BROWSE_FALLBACK: SkinPalette = {
-  bg: "#0c101b", surface: "#151c2c", raised: "#1d283d", text: "#f4f8ff", muted: "#91a1bf",
-  accent: "#ff69b1", accentAlt: "#65d9ff", border: "#2d3c58", highlight: "#ffd166",
-  paper: "#131c2d", ink: "#e6efff", subInk: "#a4b5d3", staffLine: "#475b7a",
+const pulsePalette: SkinPalette = {
+  bg: "#161529", surface: "#24233D", raised: "#333150", text: "#F6F5FF", muted: "#BEBAD9",
+  accent: "#B5A5FF", accentAlt: "#8CA9FF", border: "#464365", highlight: "#FFCE98",
+  paper: "#1D1D33", ink: "#F4F3FF", subInk: "#CBC8E7", staffLine: "#767595",
 };
-const SCORE_FALLBACK: SkinPalette = {
-  bg: "#061713", surface: "#0d2a22", raised: "#153c31", text: "#f6f2e7", muted: "#a8c3b5",
-  accent: "#e9bd6c", accentAlt: "#ef6b73", border: "#315a4c", highlight: "#ffd37a",
-  paper: "#0b211b", ink: "#e9f0e9", subInk: "#a2bdb1", staffLine: "#49685b",
-};
-
-const builtin = (
-  kind: SkinKind, id: string, name: string, author: string, description: string,
-  motif: SkinMotif, tokens: Partial<SkinPalette>,
-): SkinDefinition => ({
-  schemaVersion: 1, kind, id, name, author, description, version: "1.0.0", motif,
-  tokens: { ...(kind === "browse" ? BROWSE_FALLBACK : SCORE_FALLBACK), ...tokens },
+const pulseSkin = (kind: SkinKind): SkinDefinition => ({
+  schemaVersion: 1, kind, id: SKIN_DEFAULT_ID[kind], name: "紫韵 · Pulse", author: "MyTabs",
+  description: "柔和的紫色光晕，深靛底色与清晰的浅色谱线。", version: "1.0.0",
+  motif: "plain", tokens: { ...pulsePalette },
 });
-
 export const BUILTIN_SKINS: Record<SkinKind, SkinDefinition[]> = {
-  browse: [
-    builtin("browse", "aqua-lazer", "碧蓝 · 赛场", "MyTabs", "清透的竞技场蓝黑底色，配以樱粉与冰蓝强调色。", "grid", {
-      bg: "#0a1120", surface: "#111c30", raised: "#192a46", text: "#f4f9ff", muted: "#8ea6c7",
-      accent: "#ff69b1", accentAlt: "#53d8ff", border: "#2a4267", highlight: "#ffe08a",
-      paper: "#101c31", ink: "#e8f2ff", subInk: "#a4b9d8", staffLine: "#46628d",
-    }),
-    builtin("browse", "rose-quartz", "绯红 · 玫瑰", "MyTabs", "炭黑面板配高饱和玫红，清晰、直接、不抢谱面。", "stars", {
-      bg: "#100d16", surface: "#1a1422", raised: "#271b34", text: "#fff5fb", muted: "#b7a5c2",
-      accent: "#ff4fa3", accentAlt: "#ffbd59", border: "#453257", highlight: "#ffd166",
-      paper: "#191323", ink: "#fff2fa", subInk: "#c4b0d2", staffLine: "#5b456f",
-    }),
-    builtin("browse", "polar-night", "极夜 · 冬夜", "MyTabs", "低眩光的冬夜蓝，适合长时间浏览与选曲。", "snow", {
-      bg: "#09111a", surface: "#101d2a", raised: "#172b3d", text: "#f0f8ff", muted: "#8ca9bd",
-      accent: "#8ed8ff", accentAlt: "#ffcd78", border: "#29465e", highlight: "#ffe2a1",
-      paper: "#0f1d2b", ink: "#e7f5ff", subInk: "#a1bdcf", staffLine: "#45657c",
-    }),
-  ],
-  score: [
-    builtin("score", "sea-breeze", "晴屿 · 海风", "MyTabs", "碧海与远山映着一叶白帆。浅白谱纸配深蓝墨色，青绿色光标标出每一拍。", "plain", {
-      bg: "#ECF6F6", surface: "#F7FCFC", raised: "#FFFFFF", text: "#14374A", muted: "#496879",
-      accent: "#00776F", accentAlt: "#216791", border: "#C5DCDF", highlight: "#AC4C2F",
-      paper: "#FCFEFF", ink: "#132F44", subInk: "#415E72", staffLine: "#8BA9B3",
-    }),
-    builtin("score", "noel", "初雪 · 圣诞纸谱", "MyTabs", "松纹暖纸、深墨与莓红，页边点缀手绘雪景与冬青。节日只在谱外，六线谱始终清楚。", "plain", {
-      bg: "#EDE7DB", surface: "#F4EFE5", raised: "#FFFDF8", text: "#25312C", muted: "#5E6860",
-      accent: "#A6382E", accentAlt: "#2F6B54", border: "#D8D1C3", highlight: "#9C6210",
-      paper: "#FBF7EE", ink: "#202A26", subInk: "#59665F", staffLine: "#A6AA9E",
-    }),
-    builtin("score", "classic", "经典 · 深灰", "MyTabs", "克制的中性深灰，绿色节拍指示；适合专注练习。", "plain", {
-      bg: "#0e1115", surface: "#161b21", raised: "#20272f", text: "#edf1f5", muted: "#94a1ad",
-      accent: "#66e09a", accentAlt: "#8bb8ff", border: "#303b46", highlight: "#22d37a",
-      paper: "#11161b", ink: "#d6d6d6", subInk: "#9ca4aa", staffLine: "#626b73",
-    }),
-  ],
+  browse: [pulseSkin("browse")], score: [pulseSkin("score")],
 };
 
 const storageKey = (kind: SkinKind, slot: string) => `mytabs.skin.v1.${kind}.${slot}`;
@@ -130,7 +88,7 @@ function normaliseSkin(value: unknown, expectedKind?: SkinKind): SkinDefinition 
   if (BUILTIN_SKINS[kind].some((s) => s.id === id)) throw new Error("内置皮肤受到保护，请给导入的皮肤换一个 id");
   const motif = MOTIFS.includes(v.motif as SkinMotif) ? v.motif as SkinMotif : "plain";
   const tokensIn = v.tokens && typeof v.tokens === "object" && !Array.isArray(v.tokens) ? v.tokens as Record<string, unknown> : {};
-  const fallback = kind === "browse" ? BROWSE_FALLBACK : SCORE_FALLBACK;
+  const fallback = pulsePalette;
   const tokens: Partial<SkinPalette> = {};
   for (const key of PALETTE_KEYS) {
     const raw = tokensIn[key];
@@ -194,7 +152,7 @@ export function activeSkin(kind: SkinKind): SkinDefinition {
 }
 
 export function fullPalette(skin: SkinDefinition): SkinPalette {
-  return { ...(skin.kind === "browse" ? BROWSE_FALLBACK : SCORE_FALLBACK), ...skin.tokens };
+  return { ...(pulsePalette), ...skin.tokens };
 }
 
 /** Used by the renderer to choose dark print inks instead of the pastel palette. */
@@ -262,4 +220,3 @@ function contrast(a: string, b: string) {
 }
 
 applySkinToDocument("browse");
-applySkinToDocument("score");
