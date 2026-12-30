@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 const files=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
 assert(files.includes('LICENSE') && files.includes('frontend/deno.lock') && files.includes('deno.lock'));
 const allowed=new Set(['extra/empty-bass.gp','extra/empty-guitar.gp','frontend/public/soundfont/sonivox.sf2',
-  'frontend/public/font/Bravura.woff2','frontend/public/icon.png','frontend/public/favicon.ico']);
+  'frontend/public/font/Bravura.woff2','frontend/public/icon.png','frontend/public/favicon.ico',
+  'docs/media/browse.webp','docs/media/collection.png','docs/media/import.png']);
 for(const file of files){
   assert(!/(^|\/)(?:data|node_modules|dist|out|covers|osu|\.env[^/]*|\.cache)(?:\/|$)/i.test(file),file);
   const bytes=readFileSync(file);
