@@ -1,0 +1,304 @@
+:root {
+    --mt-primary: #6b71f2;
+    --mt-deep: #3b3bb1;
+    --mt-highlight: #d0c9ff;
+    --mt-action: linear-gradient(116deg, #6551cd, #4939af);
+    --osu-font: "Inter", "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    --osu-topbar: #1c1931;
+    --osu-strip: #27243e;
+    --osu-panel: #302c48;
+    --osu-panel-soft: #2a2741;
+    --osu-input: #393454;
+    --osu-chip: #534d72;
+    --osu-text: #ffffff;
+    --osu-muted: #aeb9be;
+    --osu-pink: #6551cd;
+    --osu-lime: #e1ff81;
+    --osu-cyan: #b3a8ff;
+    --osu-cyan-btn: #d0c9ff;
+    --osu-purple: #8967ec;
+    --osu-settings-bg: #211e35;
+    --osu-settings-panel: #383353;
+    --osu-settings-row: #2e2a47;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--osu-font);
+    background: #1c1931;
+    color: var(--osu-text);
+}
+
+// ---------- 顶栏（lazer Toolbar.HEIGHT = 40，Gray(0.1) = #1a1a1a，纯图标 + 规则下划线） ----------
+.osu-topbar {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1a1a1a;
+    padding: 0 7px;
+    position: relative;
+    z-index: 100;
+    user-select: none;
+    flex-shrink: 0;
+
+    .ot-group {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        gap: 0;
+    }
+
+    .ot-icon {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+        position: relative;
+        text-decoration: none;
+        transition: background 0.1s ease, filter 0.1s ease;
+
+        img {
+            width: 20px;
+            height: 20px;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+        }
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.08);
+            filter: brightness(1.15);
+        }
+
+        &.active {
+            background: #2b2c2b;
+            &::after {
+                content: "";
+                position: absolute;
+                left: 9px;
+                right: 9px;
+                bottom: -5px;
+                height: 2px;
+                border-radius: 1px;
+                background: #ffffff;
+            }
+        }
+
+        &.ruleset {
+            img { width: 22px; height: 22px; }
+            &.active img { filter: brightness(0) saturate(100%) invert(76%) sepia(85%) saturate(1800%) hue-rotate(112deg) brightness(101%) contrast(101%); }
+        }
+    }
+
+    .ot-rule {
+        width: 1px;
+        height: 18px;
+        background: rgba(255, 255, 255, 0.28);
+        margin: 0 6px;
+    }
+
+    .ot-user {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: #ffffff;
+        margin: 0 4px;
+        text-decoration: none;
+    }
+
+    .ot-avatar {
+        width: 26px;
+        height: 30px;
+        background: #f2f2f2;
+        color: #333;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 11px;
+    }
+}
+
+// ---------- 斜切按钮（lazer OsuGame.SHEAR x=0.2 → 11.31°） ----------
+.osu-skew {
+    transform: skewX(-11.31deg);
+    > * {
+        transform: skewX(11.31deg);
+    }
+}
+
+.osu-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 12px;
+    background: var(--osu-chip);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    color: #fff;
+    font-size: 12px;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover { filter: brightness(1.12); }
+    b { font-weight: 600; font-size: 11px; color: #fff; }
+    i { font-style: normal; flex: 1; }
+}
+
+// ---------- 底栏（lazer ScreenFooter.HEIGHT = 50，Background5 = #22282c；按钮 116×75 凸出条带） ----------
+.osu-bottombar {
+    height: 50px;
+    background: #22282c;
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    padding: 0 60px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 20;
+
+    .ob-back {
+        min-width: 240px;
+        height: 50px;
+        background: #de31ae;
+        border: 0;
+        color: #fff;
+        font-size: 17px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
+        cursor: pointer;
+        border-radius: 10px;
+        transform: skewX(-11.31deg);
+        margin-right: 12px;
+        transition: background 0.1s ease;
+        > * { transform: skewX(11.31deg); }
+        &:hover { background: #8269ee; }
+    }
+
+    .ob-tile {
+        width: 116px;
+        height: 75px;
+        margin-bottom: -10px;
+        background: #3a4249;
+        border: 0;
+        color: #fff;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding-top: 10px;
+        gap: 4px;
+        cursor: pointer;
+        position: relative;
+        font-size: 12px;
+        border-radius: 10px;
+        transform: skewX(-11.31deg);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        &:hover { filter: brightness(1.2); }
+        > * { transform: skewX(11.31deg); }
+        .ob-ico { font-size: 16px; line-height: 1; }
+        .ob-bar {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%) skewX(11.31deg);
+            bottom: 10px;
+            width: 100px;
+            height: 5px;
+            border-radius: 3px;
+            background: var(--tile-color, #fff);
+        }
+        &.mods { --tile-color: #e1ff81; .ob-ico { color: #e1ff81; } }
+        &.random { --tile-color: #b3a8ff; .ob-ico { color: #b3a8ff; } }
+        &.settings { --tile-color: #a986ff; .ob-ico { color: #a986ff; } }
+    }
+}
+
+// ---------- 右下 cookie（lazer OsuLogo，SCALE_ADJUST 0.94 → 146 设计尺寸） ----------
+.osu-cookie {
+    position: fixed;
+    right: -37px;
+    bottom: -37px;
+    width: 146px;
+    height: 146px;
+    border-radius: 50%;
+    background: var(--osu-pink);
+    color: #fff;
+    border: 6px solid #f2f2f2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 30;
+    overflow: hidden;
+    box-shadow: 0 5px 19px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    &:hover { transform: scale(1.05); }
+    .cookie-tri {
+        position: absolute;
+        inset: -4px;
+        background: linear-gradient(135deg,#214659,#492944);
+        opacity: 0.16;
+        mix-blend-mode: multiply;
+        pointer-events: none;
+    }
+    img.cookie-logo {
+        position: relative;
+        width: 98px;
+        height: 98px;
+        z-index: 1;
+        pointer-events: none;
+    }
+    // lazer 圣诞季换装：logo 圣诞帽（12/15–1/7 显示，与 lazer 季节窗口一致）
+    .cookie-hat { display: none; }
+    &.xmas .cookie-hat {
+        display: block;
+        position: absolute;
+        top: -34px;
+        left: 4px;
+        width: 118px;
+        height: 84px;
+        transform: rotate(-10deg);
+        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+        pointer-events: none;
+        z-index: 2;
+    }
+}
+
+// ---------- 移植自 ppy/osu 的动画 ----------
+@keyframes osu-wedge-in {
+    0%   { clip-path: polygon(0 0, 100% 0, 100% 0, 0 100%); opacity: 0.25; }
+    100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+}
+@keyframes osu-cookie-pop {
+    0%   { transform: scale(0.2); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+@keyframes osu-card-in {
+    0%   { transform: translateY(24px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+.osu-anim-wedge { animation: osu-wedge-in 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.osu-anim-cookie { animation: osu-cookie-pop 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.osu-anim-card { animation: osu-card-in 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.osu-anim-card:nth-child(2) { animation-delay: 30ms; }
+.osu-anim-card:nth-child(3) { animation-delay: 60ms; }
+.osu-anim-card:nth-child(n+4) { animation-delay: 90ms; }
+
+// ---------- 自定义滚动条（osu 细条） ----------
+.osu-ui {
+    font-family: var(--osu-font);
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 4px; }
+}
