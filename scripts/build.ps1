@@ -12,6 +12,9 @@ if (Test-Path $dest) { throw "Move the previous $dest before packaging." }
 if (!$ElectronDist) {
     Invoke-Checked npm.cmd @('install','--prefix','.cache/runtime','--no-save','--no-audit','--no-fund','electron@45.2.3')
     $ElectronDist='.cache/runtime/node_modules/electron/dist'
+    if (!(Test-Path "$ElectronDist/electron.exe")) {
+        Invoke-Checked node @('.cache/runtime/node_modules/electron/install.js')
+    }
 }
 if ((Get-Content "$ElectronDist/version" -Raw).Trim() -ne '45.2.3') {throw 'Unexpected Electron version'}
 if (!(Test-Path "$ElectronDist/electron.exe") -or (Test-Path "$ElectronDist/resources/app")) {throw 'Use a clean Electron distribution'}
