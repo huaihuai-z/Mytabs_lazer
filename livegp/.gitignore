@@ -1,0 +1,14 @@
+node_modules/
+dist*/
+.vite/
+用户资料/
+Design/
+output/
+previews/
+.env*
+*.zip
+*.bin
+*.[gG][pP]*
+*.[sS][fF][23zZ]
+
+

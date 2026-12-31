@@ -45,7 +45,7 @@ import { getSeparateJob, isModelInstalled, isOrtInstalled, isSeparateBusy, start
 let httpServer: ServerType;
 
 export async function main() {
-    console.log(`It's MyTabs v${appVersion}`);
+    console.log(`Mytabs-lazer v${appVersion}`);
 
     if (isInitDB()) {
         console.log("Database initialized.");
@@ -84,7 +84,7 @@ export async function main() {
 
     const app = new Hono();
     const sessionKey = Deno.env.get("MYTABS_SESSION");
-    if (!sessionKey) throw new Error("Start the server through MyTabs Pulse");
+    if (!sessionKey) throw new Error("Start the server through Mytabs-lazer");
     app.use("*", async (c, next) => {
         const origin = c.req.header("origin");
         if (c.req.header("host") !== `127.0.0.1:${port}` ||

@@ -1,3 +1,4 @@
+import { isUtf8GP } from "./gpEncoding.mjs";
 import { ANALYTICS_VERSION, scan } from "./scoreAnalyzer.ts";
 import { importer, Settings } from "./alphaTab.core.mjs";
 
@@ -8,9 +9,10 @@ function rate(tab:TabInfo,bytes:Uint8Array){
     if(!manual)delete tab.difficulty;
     try{
         const settings=new Settings();
+        if(isUtf8GP(bytes))settings.importer.gp3To5encoding="utf-8";
         if(bytes.byteLength>96*1024*1024)settings.importer.maxDecodingBufferSize=256*1024*1024;
         const metrics=scan((importer as any).ScoreLoader.loadScoreFromBytes(bytes,settings));
-        tab.analytics=metrics;
+        tab.analytics={...metrics,gpEncoding:settings.importer.gp3To5encoding};
         void recordIndex(String(tab.id),metrics);
         if(!manual&&metrics.score.totalNotes)tab.difficulty=metrics.autoDifficulty;
     }catch(error){console.warn("无法解析谱面",tab.id,String(error)); void recordIndex(String(tab.id),null)}

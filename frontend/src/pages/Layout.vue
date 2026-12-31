@@ -14,7 +14,7 @@ const hideFooter = computed(() => route.meta?.hideFooter);
         <router-view />
 
         <footer v-if="!hideFooter" class="my-5">
-            It's MyTabs
+            Mytabs-lazer
             <span class="version me-3">{{ version }}</span>
             <a href="https://github.com/louislam/its-mytabs" target="_blank">GitHub</a>
         </footer>

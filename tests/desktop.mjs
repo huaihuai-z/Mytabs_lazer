@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, existsSync } from 'node:fs';
 
 import assert from 'node:assert/strict';
 mkdirSync('out',{recursive:true});
-if (!process.argv[2]) throw Error('Pass the packaged MyTabs-Pulse.exe path');
+if (!process.argv[2]) throw Error('Pass the packaged Mytabs-lazer.exe path');
 const profile=mkdtempSync(resolve('out','pulse-profile-'));
 const p=spawn(resolve(process.argv[2]),['--user-data-dir='+profile,'--disable-gpu','--enable-logging=stderr','--disable-breakpad'],{
     windowsHide:true, env:{...process.env,MYTABS_SMOKE:'1',MYTABS_PORT:'48263',APPDATA:profile,MYTABS_TEST_PROFILE:profile}});

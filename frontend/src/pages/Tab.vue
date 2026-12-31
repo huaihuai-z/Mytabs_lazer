@@ -12,6 +12,7 @@ import {
     releaseWakeLock,
     requestWakeLock,
 } from "../app.js";
+import { CursorClock } from "./cursorClock.mjs";
 import { defineComponent } from "vue";
 import { BDropdown, BDropdownDivider, BDropdownItem } from "bootstrap-vue-next";
 import { notify } from "@kyvg/vue3-notification";
@@ -23,7 +24,10 @@ import { setupSelection } from "../selection.ts";
 import { difficultyTier, difficultyLabel, difficultyTitle } from "../difficulty.js";
 import { songZh, artistZh } from "../media.js";
 import { activeSkin, fullPalette, applySkinToDocument, isLightPalette } from "../skins.ts";
+import Tuner from "../components/Tuner.vue";
 import SkinManager from "../components/SkinManager.vue";
+import ScrollPractice from "../components/ScrollPractice.vue";
+import {createPracticeIndex,practiceFrame} from "../components/livegp/adapter.mjs";
 
 
 import { entry, beginEntry, endEntry } from "./scoreEntry.ts";
@@ -62,7 +66,8 @@ export default defineComponent({
 
     youtubePlayer: null,
 
-    components: { FontAwesomeIcon, BDropdownDivider, BDropdownItem, BDropdown, SkinManager },
+    components: { FontAwesomeIcon, BDropdownDivider, BDropdownItem, BDropdown, SkinManager, ScrollPractice, Tuner },
+    provide() { return { scorePlayer:this }; },
     emits: ["setFixedHeader"],
     data() {
         return {
@@ -70,7 +75,9 @@ export default defineComponent({
             title: "",
             artist: "",
             youtube: {},
-            tabID: -1,
+            tabID: -1, songSheet:false, tunerOpen:false,
+            practice:false, practiceMix:"full", practiceLocked:false, practiceNotes:[], practiceFuture:[], practiceChord:"",
+            practiceProfile:"tab", recordingSolo:false, practiceShift:0,
             tracks: [],
             switchingTrack: null,
             zoomSteps: window.myTabsNav?.zoomSteps || [100],
@@ -109,6 +116,12 @@ export default defineComponent({
             selectionController: null,
 
             keyEvents: (e) => {
+                if(this.practice && e.code==="Escape"){
+                    if(this.practiceLocked)this.practiceLocked=false;
+                    else this.togglePractice(false);
+                    e.preventDefault();return;
+                }
+                if(this.practiceLocked && e.code!=="Space")return;
                 if (this.entering || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.defaultPrevented) return;
                 // Do not handle these tagName, because the only input is sync point, it is weird when play space to test the sync point
                 // It will type a space in the input instead of playing the music
@@ -120,7 +133,13 @@ export default defineComponent({
                     return;
                 }
 
-                // 桌面版新增快捷键（Esc / F 与 Ctrl 组合由 preload 处理）
+                if (e.code === "Escape") {
+                    if (this.scoreSkinOpen || document.querySelector('[role="dialog"], .modal.show')) return;
+                    e.preventDefault();
+                    this.$router.push("/");
+                    return;
+                }
+                // Desktop shortcuts. The player handles Escape regardless of entry route.
                 if (e.shiftKey && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
                     e.preventDefault();
                     this.moveToBar(e.code === "ArrowLeft" ? -5 : 5);
@@ -516,10 +535,16 @@ export default defineComponent({
             }
 
             const trackID = this.getConfig("trackID", -1);
+            if(this.setting.scoreStyle==="horizontal-tab"){
+                if(urlParams.get("view")!=="overview" && await this.switchToScrollView(true,trackID,urlParams.get("tick")))return;
+                this.setting={...this.setting,scoreStyle:"tab"};
+            }
 
             // Load the AlphaTab
             await this.load(trackID);
             if(this._loadStop.signal.aborted || !this.ready)return;
+            const resumedTick=urlParams.get("tick");
+            if(resumedTick!==null && /^\d+$/.test(resumedTick))this.seekTick(Math.min(this.transportEndTick||Infinity,Number(resumedTick)));
 
             window.addEventListener("keydown", this.keyEvents);
 
@@ -571,6 +596,73 @@ export default defineComponent({
         this.socket?.disconnect();
     },
     methods: {
+        async switchToScrollView(initial=false,trackID=this.selectedTrack,resumeTick=this.transportTick) {
+            if(!initial && (!this.ready || this.pitchBusy || !this.api?.score))return false;
+            try{
+                const res=await fetch("/livegp/mytabs-ready.json",{cache:"no-store"});
+                const info=await res.json();
+                if(!res.ok || info.engine!=="LiveGP")throw Error("missing bundle");
+                const q=new URLSearchParams({mytabs:String(this.tabID),name:this.tab?.originalFilename||this.api?.score?.title||"Guitar Pro"});
+                if(Number.isInteger(Number(trackID))&&Number(trackID)>=0)q.set("track",String(trackID));
+                if(resumeTick!==null&&Number.isFinite(Number(resumeTick)))q.set("tick",String(Math.max(0,Math.round(Number(resumeTick)))));
+                if(!initial)this.pause();
+                const url="/livegp/index.html?"+q.toString();
+                if(initial)location.replace(url);else location.assign(url);
+                return true;
+            }catch(e){notify({type:"error",title:"滚动视图暂不可用",text:"请完成 LiveGP 本地构建后再切换滚动浏览。"});return false;}
+        },
+        async togglePractice(enabled) {
+            if (!this.ready || this.pitchBusy || !this.api?.score || this.practice===enabled) return;
+            if (enabled) {
+                this._readPosition=window.scrollY;
+                this._readStyle={style:this.setting.scoreStyle,follow:this.setting.scrollMode};
+                this.setting={...this.setting,scoreStyle:"horizontal-tab",scrollMode:ScrollMode.Continuous};
+                this.practiceProfile="tab";
+            } else {
+                this.setting={...this.setting,scoreStyle:this._readStyle.style,scrollMode:this._readStyle.follow};
+                this.practiceLocked=false;
+                this.recordingSolo=false;
+                this.practiceMix="full";
+            }
+            if(!enabled && this.practiceShift)this.transposePractice(0);
+            this._boardBeat=null;this._practiceIndex=null;this._practiceStamp=null;this.practiceNotes=[];this.practiceFuture=[];
+            this.practice=enabled;
+            this.showTrackList=this.showAudioList=false;
+            this.applyFocusMix();
+            await this.$nextTick();
+            if(!this.api || this.practice!==enabled)return;
+            this.renderPractice();
+            window.scrollTo({top:enabled?0:this._readPosition,behavior:"instant"});
+        },
+        transposePractice(n){
+            if(!this.api?.score || !Number.isInteger(n) || Math.abs(n)>12)return;
+            const tracks=this.api.score.tracks.filter(t=>!t.staves.some(s=>s.isPercussion));
+            if(tracks.length)this.api.changeTrackTranspositionPitch(tracks,n);
+            this.practiceShift=n;
+        },
+        renderPractice(){
+            const api=this.api;
+            if(!api?.score)return;
+            this._hView?.off?.();
+            if(this._hView)window.removeEventListener("resize",this._hView.onResize);
+            this._hView=null;
+            const wrap=this.$refs.horizontalWrap;
+            wrap.style.height="";
+            wrap.scrollTop=wrap.scrollLeft=0;
+            for(const el of wrap.querySelectorAll(".at-surface,.at-cursors,.at-selection-handles"))el.style.transform="";
+            const horizontal=this.setting.scoreStyle==="horizontal-tab";
+            const display=api.settings.display;
+            display.layoutMode=horizontal?alphaTab.LayoutMode.Horizontal:alphaTab.LayoutMode.Page;
+            display.scale=this.practice?(this.practiceProfile==="both"?1:Math.max(1.15,Math.min(1.55,this.setting.scale||1.3))):horizontal?Math.max(1.7,this.setting.scale):this.setting.scale;
+            this.overrideHiddenStaves(api.score);
+            display.staveProfile=StaveProfile.Default;
+            this._liveBeatSlice=this._liveBeat=null;
+            this.liveBeatBox=null;
+            if(horizontal)this.setupHorizontalViewport();
+            api.updateSettings();
+            api.renderTracks([api.score.tracks[this.selectedTrack]]);
+            this.queueCursorRebind();
+        },
         choosePageZoom(event) {
             const n=Number(event.target.value);
             if(this.zoomSteps.includes(n))window.myTabsNav?.selectZoom(n);
@@ -778,6 +870,7 @@ export default defineComponent({
             this._followForceOnSync=true;
             this._followScrollGuardUntil=0;
             this._liveBeatSlice=null;
+            this._lineClock=null;
             this._playbackTick=this.transportTick=tick;
             this.api.tickPosition=tick;
             this.syncLiveBeatFrame();
@@ -1124,7 +1217,7 @@ export default defineComponent({
                             scoreCopyright: false,
                         },
                     },
-                    importer: {maxDecodingBufferSize:256*1024*1024},
+                    importer: {maxDecodingBufferSize:256*1024*1024, ...(this.tab?.analytics?.gpEncoding==="utf-8" ? {gp3To5encoding:"utf-8"} : {})},
                     core: {
                         file: this.getFileURL(tempToken),
                         //tracks: [trackID],
@@ -1148,7 +1241,9 @@ export default defineComponent({
                         playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
                     },
                     display: {
-                        staveProfile: this.getStaveProfile(),
+                        // The worker snapshots this profile before scoreLoaded. Let the per-staff
+                        // flags in overrideHiddenStaves choose notation, including percussion.
+                        staveProfile: StaveProfile.Default,
                         resources: displayResources,
                         layoutMode,
                         scale: displayScale,
@@ -1288,7 +1383,9 @@ export default defineComponent({
                 }
 
                 playerApi.midiLoad.on(file=>{
-                    if(playerApi!==this.api || this.pitchMode==="native")return;
+                    if(playerApi!==this.api)return;
+                    this._practiceIndex=null;this._practiceStamp=null;
+                    if(this.pitchMode==="native")return;
                     try{
                         applyGuitarPitch(alphaTab,playerApi.score,playerApi.settings,file,this.pitchMode);
                     }catch(e){
@@ -1298,6 +1395,7 @@ export default defineComponent({
                 });
                 // Score Loaded
                 this.api.scoreLoaded.on(async (score) => {
+                    this.songSheet=score.notices?.startsWith("MyTabsSong/1:") || false;
                     if(this._loadStop.signal.aborted)return;
                     try {
                     entry.stage = 2;
@@ -1489,6 +1587,27 @@ export default defineComponent({
             if (!bar) return;
             this.liveBar = bar.index + 1;
             this.liveBeatNumber = (beat.index ?? 0) + 1;
+            if(this.practice && this._boardBeat!==beat){
+                this._boardBeat=beat;
+                this.practiceChord=beat.chord?.name||"";
+
+            }
+        },
+
+        refreshPracticeFrame(tick) {
+            if(!this.practice)return;
+            const cache=this.api?.tickCache, track=this.api?.score?.tracks[this.selectedTrack];
+            if(!cache?.masterBars?.length||!track)return;
+            if(this._practiceCache!==cache||this._practiceTrack!==track||!this._practiceIndex){
+                this._practiceCache=cache;this._practiceTrack=track;
+                this._practiceIndex=createPracticeIndex(cache,track);
+                this._practiceStamp=null;
+            }
+            const frame=practiceFrame(this._practiceIndex,tick);
+            if(frame.stamp!==this._practiceStamp){
+                this._practiceStamp=frame.stamp;
+                this.practiceNotes=frame.notes;this.practiceFuture=frame.future;
+            }
         },
 
         startLiveBeatFrameLoop() {
@@ -1512,6 +1631,7 @@ export default defineComponent({
         },
 
         stopLiveBeatFrameLoop() {
+            this._lineClock=null;
             if (this._liveBeatBoxRaf) {
                 cancelAnimationFrame(this._liveBeatBoxRaf);
                 this._liveBeatBoxRaf = 0;
@@ -1635,8 +1755,21 @@ export default defineComponent({
             if (!this.ready || !this.api) { this.liveBeatBox = null; return; }
             const wrap = this.$refs.horizontalWrap;
             const surface = this.$refs.bassTabContainer?.querySelector(".at-surface");
-            const pos = this.cursorPosition(this._playbackTick ?? this.transportTick ?? 0);
+            const line = this.$refs.playbackLine;
+            if (!line) return;
+            let tick = this._playbackTick ?? this.transportTick ?? 0;
+            if (this.playing && this._lineClock) {
+                const end = this.api.playbackRange?.endTick || this.transportEndTick || Infinity;
+                tick = this._lineClock.read(performance.now(), this._lineRate, end-.001);
+            }
+            this.refreshPracticeFrame(tick);
+            const pos = this.cursorPosition(tick);
             if (!wrap || !surface || !pos || !surface.offsetWidth || !surface.offsetHeight) return;
+            // Read geometry before translating the music. Apply the same offset
+            // delta to the cursor so it never trails the score by one frame.
+            const sr = surface.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+            const oldOffset = this._hView?.offset || 0;
+            const oldScroll = wrap.scrollLeft;
             if (this._hView) {
                 const state = this._hView;
                 const bar = this.api.boundsLookup.findMasterBarByIndex(pos.barIndex);
@@ -1650,16 +1783,16 @@ export default defineComponent({
                     }
                 } else this.updateHorizontalViewport(pos.x);
             }
-            const sr = surface.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
             // Lookup bounds already include display.scale. Convert viewport pixels to local CSS coordinates.
             const sx=wr.width/(wrap.offsetWidth||wr.width)||1, sy=wr.height/(wrap.offsetHeight||wr.height)||1;
-            const x=(sr.left-wr.left)/sx+wrap.scrollLeft-wrap.clientLeft+pos.x;
+            const x=(sr.left-wr.left)/sx+oldScroll-wrap.clientLeft+pos.x+oldOffset-(this._hView?.offset||0);
             const y=(sr.top-wr.top)/sy+wrap.scrollTop-wrap.clientTop+pos.y;
             const height=pos.height;
-            if (![x,y,height].every(Number.isFinite)) { this.liveBeatBox=null; return; }
-            const prev=this.liveBeatBox;
-            if (!prev || Math.abs(prev.x-x)>.05 || Math.abs(prev.y-y)>.05 || Math.abs(prev.height-height)>.05)
-                this.liveBeatBox={x,y,height};
+            if (![x,y,height].every(Number.isFinite)) return;
+            if(!this.liveBeatBox) this.liveBeatBox=true;
+            const transform = 'translate3d('+(x-1)+'px,'+y+'px,0)';
+            if(line.style.transform!==transform) line.style.transform=transform;
+            if(line.style.height!==height+'px') line.style.height=height+'px';
             if (this._liveBeat !== pos.beat) {
                 this._liveBeat=pos.beat;
                 this.setLiveBeatInfo(pos.beat);
@@ -1714,6 +1847,14 @@ export default defineComponent({
             this.transportTick = Number(args.currentTick || 0);
             if (!this.playing) this._liveBeatSlice=null;
             this._playbackTick = this.transportTick;
+            if (this.playing && this.api?.tickCache && this.api.score) {
+                const now=performance.now();
+                const rate=this.positionInfo(this.transportTick).tempo * .016 * (this.api.playbackSpeed || 1);
+                this._lineRate=rate;
+                if(!this._lineClock) this._lineClock=new CursorClock(this.transportTick,now);
+                else this._lineClock.sample(this.transportTick,now,rate,args.isSeek);
+                if(args.isSeek) this._liveBeatSlice=null;
+            } else this._lineClock=null;
             if (args.endTick) this.transportEndTick = Number(args.endTick);
             this.transportTickText = this.formatTransport(args.currentTime);
             this.transportEndText = this.formatTransport(args.endTime);
@@ -1864,9 +2005,14 @@ export default defineComponent({
         overrideHiddenStaves(score) {
             for (const track of score.tracks) {
                 for (const staff of track.staves) {
-                    if (staff.isPercussion || !staff.stringTuning?.tunings?.length) {
+                    if (track.isPercussion || staff.isPercussion || !staff.stringTuning?.tunings?.length) {
                         staff.showTablature = false;
                         staff.showStandardNotation = true;
+                        continue;
+                    }
+                    if(this.practice){
+                        staff.showTablature=this.practiceProfile!=="score";
+                        staff.showStandardNotation=this.practiceProfile!=="tab";
                         continue;
                     }
                     // Override visibility flags based on user's Style setting
@@ -2322,7 +2468,7 @@ export default defineComponent({
             const api=this.api, wrap=this.$refs.horizontalWrap, root=this.$refs.bassTabContainer;
             if (!api || !wrap || !root) return;
             const state={viewportWidth:0,barIndex:-1,
-                mode:this.setting.scrollMode===ScrollMode.Continuous?"bar":"smooth"};
+                offset:0,mode:!this.practice && this.setting.scrollMode===ScrollMode.Continuous?"bar":"smooth"};
             this._hView=state;
             const measure=()=>{
                 if (this._hView!==state) return;
@@ -2339,7 +2485,7 @@ export default defineComponent({
             };
             state.onResize=measure;
             window.addEventListener("resize",measure);
-            api.postRenderFinished.on(measure);
+            state.off=api.postRenderFinished.on(measure);
             this.$nextTick(measure);
         },
 
@@ -2369,7 +2515,9 @@ export default defineComponent({
             // enableLazyLoading:false + renderResult 保证。
             if (wrap.scrollLeft) wrap.scrollLeft=0;
             state.offset=offset;
-            const tf = `translateX(${-offset}px)`;
+            const tf = `translate3d(${-offset}px,0,0)`;
+            if (surface.style.transform === tf && state.lastSurface===surface) return;
+            state.lastSurface=surface;
             surface.style.transform = tf;
             // 光标层 / 选区层与 .at-surface 平级，必须一起移动
             for (const layer of wrap.querySelectorAll(".at-cursors, .at-selection-handles")) {
@@ -2468,6 +2616,11 @@ export default defineComponent({
             const setLevel = (track, gain) => {
                 const raw = Number(this.trackVolume[track.index] ?? 100);
                 const base = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 100;
+                if(this.practice){
+                    const lead=track.index===selected;
+                    if(this.recordingSolo || (this.practiceMix==="solo"&&!lead) || (this.practiceMix==="backing"&&lead))gain=0;
+                    else if(this.practiceMix!=="focus")gain=1;
+                }
                 api.changeTrackVolume([track], base * gain / 100);
             };
             // Write the selected instrument last if the file shares MIDI channels.
@@ -2628,6 +2781,12 @@ export default defineComponent({
          * @param steps Number of bars to move. Negative for previous bars.
          */
         moveToBar(steps) {
+            if(this.practice && this.api?.tickCache?.masterBars.length){
+                const bars=this.api.tickCache.masterBars;
+                const pos=bars.findIndex(b=>b.end>this.transportTick);
+                this.seekTick(bars[Math.max(0,Math.min(bars.length-1,(pos<0?bars.length-1:pos)+steps))].start);
+                return;
+            }
             try {
                 if (!this.api || !this.api.score || !this.api.score.masterBars || this.api.score.masterBars.length === 0) {
                     return;
@@ -2660,7 +2819,7 @@ export default defineComponent({
 </script>
 
 <template>
-    <div class="score-page" @score-zoom="pageZoom=$event.detail" :inert="entering" :aria-busy="entering" :class="{ 'is-playing': playing, 'is-voice-live': voiceIsSounding }" :data-skin="scoreSkin.id">
+    <div class="score-page" @score-zoom="pageZoom=$event.detail" :inert="entering" :aria-busy="entering" :class="{ 'is-playing': playing, 'is-voice-live': voiceIsSounding, 'in-practice':practice, 'practice-locked':practiceLocked }" :data-skin="scoreSkin.id">
         <div class="score-bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
 
         <header class="score-topbar">
@@ -2671,12 +2830,16 @@ export default defineComponent({
                 <span class="crumb-dot">•</span>
                 <span class="crumb-title">{{ tab.title || "正在载入" }}</span>
             </div>
+            <Tuner v-if="tunerOpen" :track="api?.score?.tracks[selectedTrack]" @close="tunerOpen=false"/>
             <div class="score-top-actions">
+                <button v-if="!practiceLocked" class="score-ghost-btn" :disabled="!ready" @click="pause();tunerOpen=true">调音器</button>
+                <button v-if="!practice && songSheet" class="score-skin-btn" @click="$router.push('/compose/'+tabID)">编辑弹唱谱</button>
+                <button v-if="!practice" class="score-skin-btn practice-entry" :disabled="!ready || pitchBusy" @click="switchToScrollView()">滚动浏览</button>
                 <span class="skin-pill" :title="scoreSkin.description"><i></i>{{ scoreSkin.name }}</span>
                 <button class="score-skin-btn" @click="openScoreSkins" title="预览、导入谱面皮肤文件">
                     <font-awesome-icon :icon='["fas", "palette"]' /><span>更换谱面皮肤</span>
                 </button>
-                <button class="score-ghost-btn" @click="edit()" v-if="isLoggedIn">
+                <button class="score-ghost-btn" @click="edit()" v-if="isLoggedIn && !practice">
                     <font-awesome-icon :icon='["fas", "pen-to-square"]' /><span>编辑</span>
                 </button>
             </div>
@@ -2797,15 +2960,15 @@ export default defineComponent({
 
             <div ref="horizontalWrap" class="score-scroll" :class='{ "horizontal-tab-view": setting.scoreStyle === "horizontal-tab" }'>
                 <div ref="bassTabContainer" v-pre></div>
-                <div v-if="liveBeatBox && ready" class="playback-line"
-                     :style="{left:liveBeatBox.x+'px',top:liveBeatBox.y+'px',height:liveBeatBox.height+'px'}"
+                <div ref="playbackLine" v-show="liveBeatBox && ready" class="playback-line"
                      aria-hidden="true"></div>
             </div>
         </section>
 
+        <ScrollPractice v-if="practice && ready" />
         <div class="yt-margin" :class='{ "yt-margin-on": currentAudio.startsWith(`youtube-`) }'></div>
 
-        <footer class="osu-dock" :class='{ "auto-hide": setting.toolbarAutoHide && !showTrackList && !showAudioList }'>
+        <footer class="osu-dock" :class='{ "auto-hide": !practice && setting.toolbarAutoHide && !showTrackList && !showAudioList }'>
             <div class="dock-inner">
                 <div class="dock-pick">
                     <div class="dock-select track-selector selector" ref="trackSelector">
@@ -3510,8 +3673,10 @@ $dock-height: 96px;
     z-index:8;
     pointer-events:none;
     background:var(--sk-accent);
-    transform:translateX(-50%);
-    will-change:left,top;
+    left:0;top:0;
+    transition:none !important;
+    animation:none !important;
+    will-change:transform;
 }
 
 /* ---------- Voice deck ---------- */
@@ -4934,5 +5099,22 @@ $dock-height: 96px;
  .score-page .dock-transport .dock-icon-btn {width:30px;min-width:0}
  .score-page .dock-tuning {gap:5px}
  .dock-zoom small {display:none}
+}
+.score-page.in-practice {
+    padding-inline:clamp(10px,2vw,30px);
+    padding-bottom:120px;
+    .score-hero,.voice-deck,.skin-pill,.score-top-actions > :not(.practice-exit):not(.score-ghost-btn),.stage-topline {display:none}
+    .score-topbar {position:sticky;top:0;z-index:12;background:var(--sk-bg)}
+    .score-stage {margin-top:8px}
+    .score-stage .horizontal-tab-view {min-height:112px;padding:4px 18px;max-height:46vh;overflow-y:auto}
+    @media(max-height:860px){
+        .score-topbar {height:40px}
+        .score-stage .horizontal-tab-view {max-height:clamp(210px,calc(100vh - 466px),365px)}
+        .osu-dock {bottom:7px}
+    }
+    &.practice-locked {
+        .score-stage,.score-breadcrumb,.dock-inner > :not(.dock-transport),.dock-transport > :not(.dock-play) {pointer-events:none;opacity:.66}
+        .score-stage {opacity:1}
+    }
 }
 </style>

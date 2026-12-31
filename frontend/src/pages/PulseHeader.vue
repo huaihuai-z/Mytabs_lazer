@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import {ref} from "vue";
+import Tuner from "../components/Tuner.vue";
+const tuning=ref(false);
 import {status} from "./pulse.ts";
 defineProps<{back?:boolean;section?:string}>();
-const emit=defineEmits(["back","choose"]);
+const emit=defineEmits(["back","choose","tune"]);
 </script>
 <template>
     <header class="pulse-header osu-topbar">
@@ -9,13 +12,16 @@ const emit=defineEmits(["back","choose"]);
             <button v-if="back" type="button" title="返回上一级" @click="$emit('back')"><font-awesome-icon icon="chevron-left"/></button>
             <router-link to="/settings" @click="section && emit('choose','graphics')" title="设置" aria-label="设置" class="ot-icon" :class="{chosen:$route.name==='settings'}"><font-awesome-icon icon="gear"/></router-link>
             <router-link to="/" title="主页" aria-label="主页" class="ot-icon ot-home"><font-awesome-icon icon="house"/></router-link>
-            <router-link to="/new-tab" title="导入或新建谱面" class="ot-icon add-tab"><font-awesome-icon icon="plus"/><span>导入谱面</span></router-link>
+            <router-link to="/new-tab" title="导入谱面" class="ot-icon add-tab"><font-awesome-icon icon="plus"/><span>导入谱面</span></router-link>
+            <router-link to="/compose" title="创作谱面" class="ot-icon add-tab"><b aria-hidden="true">✎</b><span>创作谱面</span></router-link>
+            <button title="调音器" aria-label="调音器" @click="emit('tune');tuning=true">♮ <span>调音器</span></button>
         </nav>
         <nav aria-label="偏好和用户">
             <router-link to="/settings?section=skins" @click="section && emit('choose','skins')" title="皮肤" aria-label="皮肤" class="ot-icon"><font-awesome-icon icon="palette"/></router-link>
             <router-link to="/settings?section=audio" @click="section && emit('choose','audio')" title="音频" aria-label="音频" class="ot-icon"><font-awesome-icon icon="headphones"/></router-link>
             <router-link to="/settings?section=online" @click="section && emit('choose','online')" title="同步设置" class="ot-icon account"><font-awesome-icon icon="user"/><span>{{status.user || "同步设置"}}</span></router-link>
         </nav>
+        <Tuner v-if="tuning" @close="tuning=false"/>
     </header>
 </template>
 <style scoped>

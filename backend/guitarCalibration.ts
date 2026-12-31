@@ -1,32 +1,31 @@
-// Calibrated with benchmark 2026-12-29b, 227 unique songs. See docs/ARCHITECTURE.md.
-export const CALIBRATION_VERSION="2026-12-29b";
-const model={"mu":[0.6103923397617875,0.43281575725414667,0.8312334801762115,0.7253837357828423,0.6747028488513762,0.7055545043602014,0.5282094335451902,0.5405775008315616,0.2700145712515944,0.1452524355887128,0.7947508407596061,0.6768263020911399,0.05303183517975514,0.24419762074524043,0.05293021378008993,0.15085321440299732,0.16089510643455981,0.024843605583638007,0.18310104269767466,0.005390258368710616,0.0,0.21314136524805863],"sd":[0.1508762674323239,0.24005742778574965,0.16840342041309941,0.257494682275929,0.2706721597637641,0.11109781387476467,0.22445862047467058,0.13307209391384708,0.2910945887164728,0.1959198782319022,0.07677967854596106,0.10749925533249519,0.13461811047558217,0.2269961643553338,0.14230891876565627,0.17109607185981637,0.15568102481902685,0.09582458980725035,0.24107163320391908,0.05,0.05,0.24505836564083783],"w":[0.1427676767961491,0.09061849125760908,0.14041125957622697,0.02834148023684746,0.12259279661369782,-0.03155016407385064,0.2711678195689384,0.2965240946322741,0.5437192971225331,0.029042835935803188,-0.07481831304680148,-0.040468684635158486,0.18752091681654126,-0.17260593297745605,0.11273914515827471,-0.2908048864492461,-0.032015984106430695,-0.1259213234313603,-0.11763441916545121,0.0413317721209025,0.0,-0.8131147225760638],"base":4.049559471365638};
-const knots=[[0,0],[4.0750001011339965,2.428571428571429],[4.712999846058466,3.5555555555555554],[4.922062223717005,4.0],[5.947428104302102,5.361111111111111],[6.505710061250926,5.934640522875817],[6.988872431426452,6.222222222222222],[7.462828330234685,7.111111111111111],[7.692432564448937,7.962962962962964],[8.66022294584868,9.546666666666667],[9.234578023981014,10.222222222222221],[9.60698818046592,11.682539682539682],[9.79911145718837,12.0],[10.596513318319698,13.022222222222222],[11.663396007484494,14.222222222222221],[19.6,15.99]];
+import {profile} from "./benchFeatures.ts";
+import {model} from "./benchModel.ts";
+export const CALIBRATION_VERSION="2026-12-30-motion";
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
-export function guitarFeatures(a:any):number[]{
- const b=a.breakdown,t=a.techniques,n=Math.max(1,a.totalNotes),beats=Math.max(1,a.totalBeats);
- const log=(x:number)=>Math.log1p(Math.max(0,x));
- const raw=Math.max(0,(.4*b.technique+.28*b.speed+.17*b.reading+.15*b.stamina-2)*.2);
- return [raw/20,b.technique/100,b.speed/100,b.reading/100,b.stamina/100,
- log(a.peakNps)/4,log(a.avgNps)/3,log(a.maxFretSpan)/4,log(a.meterChanges)/5,log(a.tempoChanges)/5,
- log(a.durationSec)/7,log(n)/10,log(100*t.taps/n)/5,log(100*t.hammerPulls/n)/5,
- log(100*t.harmonics/n)/5,log(100*t.bends/n)/5,log(100*t.slides/n)/5,log(100*t.whammy/n)/5,
- log(100*t.palmMutes/n)/5,log(100*t.tremolo/n)/5,log(100*t.rasgueado/n)/5,a.chords/beats];
-}
-export function guitarProjection(a:any):number{
- const f=guitarFeatures(a);
- if(!f.every(Number.isFinite))return NaN;
- return clamp((model.base+f.reduce((sum,v,i)=>sum+(v-model.mu[i])/model.sd[i]*model.w[i],0))*16/9,0,19.6);
-}
-export function calibrateGuitar(a:any){
- if(!a.totalNotes)return {autoDifficulty:0,starRating:0};
- const projected=guitarProjection(a);
- if(!Number.isFinite(projected))return {};
- let value=knots[knots.length-1][1];
+
+function align(raw:number){
+ const knots=model.knots;
  for(let i=1;i<knots.length;i++){
-  const [x0,y0]=knots[i-1],[x1,y1]=knots[i];
-  if(projected<=x1){value=y0+(y1-y0)*(projected-x0)/(x1-x0);break}
+  const [x,y]=knots[i],[a,b]=knots[i-1];
+  if(raw<=x)return .2*raw+.8*(b+(y-b)*(raw-a)/(x-a));
  }
- const difficulty=Math.round(clamp(value,0,15.99)*100)/100;
- return {legacyAutoDifficulty:a.autoDifficulty,projectedDifficulty:projected,autoDifficulty:difficulty,starRating:difficulty*9/16,calibrationVersion:CALIBRATION_VERSION}
+ return 8.75;
+}
+export function calibrateGuitar(a:any,parts:any[]=[a]){
+ if(!a.totalNotes)return {autoDifficulty:0,starRating:0};
+ const {x,max,mean}=profile(a,parts);
+ const raw=x.reduce((sum,v,i)=>{
+  const combined=.35*v+.45*max[i]+.20*mean[i];
+  return sum+model.w[i]*clamp((combined-model.mu[i])/model.sd[i],-4,4);
+ },model.base);
+ if(!Number.isFinite(raw))throw Error("Invalid guitar metrics");
+ const autoDifficulty=Math.round(clamp(align(raw),1,8.75)*16/9*100)/100;
+ const {one,four,attacks}=a.motion;
+ // The displayed speed and stamina are descriptive, not regression weights.
+ const breakdown={...a.breakdown,speed:clamp(one[2]/16*100,0,100),stamina:clamp(four[1]/12*100,0,100)};
+ const included=parts.filter(t=>t.motion.attacks>=Math.max(16,attacks*.08));
+ return {legacyAutoDifficulty:a.autoDifficulty,projectedDifficulty:raw*16/9,autoDifficulty,
+  starRating:autoDifficulty*9/16,calibrationVersion:CALIBRATION_VERSION,breakdown,
+  confidence:Math.min(1,attacks/80)*Math.min(1,a.durationSec/20),
+  guitarParts:included.length||1};
 }

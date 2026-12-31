@@ -1,18 +1,19 @@
 <script>
 import { defineComponent } from "vue";
 import DifficultyPicker from "../components/DifficultyPicker.vue";
+import BenchGuide from "../components/BenchGuide.vue";
 import PulseHeader from "./PulseHeader.vue";
-import { notify } from "@kyvg/vue3-notification";
+
 import { baseURL } from "../app.js";
 import { supportedFormatCommaString } from "../../../backend/common.js";
 
 const alphaTab = await import("@coderline/alphatab");
 
 export default defineComponent({
-    components: { PulseHeader, DifficultyPicker },
+    components: { PulseHeader, DifficultyPicker, BenchGuide },
     data() {
         return {
-            files: [], drag:false, completed:0, error:"", creating:"",
+            files: [], drag:false, completed:0, error:"",
             supportedFormatCommaString,
             isUploading: false,
         };
@@ -45,6 +46,8 @@ export default defineComponent({
             f.tab=data.tab;
             f.difficulty=f.tab.ratingSource==="manual"?f.tab.difficulty:null;
             f.state="完成";
+            const value=f.difficulty??f.tab.analytics?.autoDifficulty;
+            if(f.tab.analytics?.calibrationVersion&&Number.isFinite(value))this.$refs.guide?.show(value*9/16,false);
         },
         async upload() {
             if(this.busy)return;
@@ -94,31 +97,6 @@ export default defineComponent({
         async openResult(f,details=false){
             if(await this.saveResult(f))this.$router.push("/tab/"+f.id+(details?"/edit/info":""))
         },
-        async createEmpty(type) {
-            if(this.busy)return;this.creating=type;
-            this.isUploading = true;
-            try {
-                const res = await fetch(baseURL + `/api/new-tab/template/${type}`, {
-                    method: "POST",
-                    credentials: "include",
-                });
-
-                if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    throw new Error(err.msg || "无法创建空白谱面");
-                }
-
-                const data = await res.json();
-                notify({ text: "已创建空白谱面", type: "success" });
-                if (data.id && this.$route.name==="tabNew") {
-                    this.$router.push(`/tab/${data.id}`);
-                }
-            } catch (e) {
-                notify({ text: e.message || "创建失败", type: "error" });
-            } finally {
-                this.isUploading = false;this.creating="";
-            }
-        },
 
     },
 });
@@ -150,10 +128,10 @@ export default defineComponent({
       <button v-if="f.state==='失败' && !f.invalid" type="button" :disabled="busy" @click="retry(f)">重试</button>
       <div v-if="f.tab">
        <div class="result-meta">
-        <label>标题<input aria-label="标题" v-model="f.tab.title" :disabled="f.saving" @input="f.dirty=true" @blur="saveResult(f)" @keydown.enter="$event.target.blur()"></label>
-        <label>艺术家<input aria-label="艺术家" v-model="f.tab.artist" :disabled="f.saving" @input="f.dirty=true" @blur="saveResult(f)" @keydown.enter="$event.target.blur()"></label>
+        <label>标题<input aria-label="标题" v-model="f.tab.title" :disabled="f.saving" @input="f.dirty=true" @blur="!$event.relatedTarget?.closest('.result') && saveResult(f)" @keydown.enter="$event.target.blur()"></label>
+        <label>艺术家<input aria-label="艺术家" v-model="f.tab.artist" :disabled="f.saving" @input="f.dirty=true" @blur="!$event.relatedTarget?.closest('.result') && saveResult(f)" @keydown.enter="$event.target.blur()"></label>
        </div>
-       <fieldset :disabled="f.saving"><DifficultyPicker v-model="f.difficulty" :analytics="f.tab.analytics" :title="f.tab.title" :artist="f.tab.artist" @update:modelValue="f.dirty=true"/></fieldset>
+       <fieldset :disabled="f.saving"><DifficultyPicker v-model="f.difficulty" :analytics="f.tab.analytics" :title="f.tab.title" :artist="f.tab.artist" @update:modelValue="f.dirty=true" @browse="$refs.guide.show($event)" show-guide/></fieldset>
        <div class="result-actions">
         <button type="button" :disabled="f.saving||!f.dirty" @click="saveResult(f)">{{f.saving?'保存中…':f.dirty?'保存修改':'已保存'}}</button>
         <button type="button" :disabled="busy||f.saving" @click="openResult(f,true)">查看详情</button>
@@ -167,13 +145,8 @@ export default defineComponent({
      </div>
     </div>
    </section>
-   <aside><details class="secondary"><summary>其他导入方式</summary>
 
-    <section class="templates">
-     <h2><font-awesome-icon icon="plus"/>新建空白谱</h2>
-     <div class="choices"><button v-for="[id,label,n] in [['guitar','吉他',6],['bass','贝斯',4]]" :key="id" :disabled="busy" @click="createEmpty(id)"><span>{{creating===id?'创建中…':label}}</span><i aria-hidden="true"><b v-for="j in n" :key="j"></b></i></button></div>
-    </section>
-   </details></aside>
+   <aside><BenchGuide ref="guide"/></aside>
   </div>
  </main>
  </div>
@@ -311,7 +284,7 @@ export default defineComponent({
  .st-bg:after,.drop:after{content:"";position:absolute;inset:-90px;pointer-events:none;background:repeating-linear-gradient(60deg,transparent 0 80px,#cac0ff12 81px 82px),repeating-linear-gradient(-60deg,transparent 0 80px,#e2b4ff10 81px 82px);animation:drift 28s ease-in-out infinite alternate}
  .scroll{position:relative;flex:1;overflow:auto;min-height:0}
  main{width:min(1040px,87%);margin:auto;padding:clamp(26px,6vh,58px) 0 90px}
- .intro,h2,.linkbox,.choices,.queue>div,.resources{display:flex;align-items:center;gap:12px}
+ .intro,h2,.linkbox,.queue>div,.resources{display:flex;align-items:center;gap:12px}
  .intro{margin-bottom:22px;gap:18px}
  .intro:before{content:"";background:var(--aqua);width:7px;height:32px;border-radius:3px;transform:skew(-10deg)}
  h1,h2{color:white;font-weight:650;margin:0}
@@ -320,7 +293,7 @@ export default defineComponent({
  .workspace{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:start}
  section{--tone:var(--aqua);background:linear-gradient(110deg,#393848f2,#292c3bf7);border-radius:13px;border-left:5px solid var(--tone);padding:24px;box-shadow:0 12px 32px #09051439;animation:arrive .32s cubic-bezier(.2,.78,.26,1) backwards}
  .url{--tone:#c3abff;animation-delay:.04s}
- .templates{--tone:#ccf985;margin-top:18px;animation-delay:.08s}
+
  h2{font-size:18px;margin-bottom:16px}
  h2 svg,.resources a,summary{color:var(--tone)}
  h2 small{margin-left:auto}
@@ -348,11 +321,7 @@ export default defineComponent({
  details{margin-top:15px}
  summary{cursor:pointer;font-weight:600}
  .resources{flex-wrap:wrap}
- .choices button{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(120deg,#54684f,#34464b);transform:skew(-8deg);min-height:54px}
- .choices button+button{background:linear-gradient(120deg,#635785,#393953)}
- .choices i{width:36%;display:grid;gap:3px}
- .choices b{height:1px;background:#ffffff85}
- .choices span{transform:skew(8deg)}
+
  .st-orb{color:white}
  .mt-surface:after{content:"";position:absolute;inset:-7px;border:2px solid #ffffff75;border-radius:50%;animation:ring 1.8s ease-out infinite}
 }
@@ -362,8 +331,13 @@ export default defineComponent({
 @media(max-aspect-ratio:6/5),(max-width:750px){.import-page .workspace{grid-template-columns:1fr}.import-page .drop{min-height:175px}.import-page main{padding-bottom:130px}}
 @media(prefers-reduced-motion:reduce){.import-page *,.import-page *:after{animation:none!important;transition:none!important}}
 
+.import-page main{width:min(1260px,92%);padding-top:clamp(18px,4vh,44px)}
+.import-page .workspace{grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);margin:auto;grid-template-rows:auto 1fr}
+.import-page .workspace aside{grid-area:1/2/3/3;position:sticky;top:12px;max-height:calc(100vh - 155px);overflow:auto;scrollbar-width:thin}
 
-.import-page .workspace{grid-template-columns:minmax(0,1fr);max-width:900px;margin:auto}
+.import-page .local:has(.results) .drop{min-height:94px;gap:6px}
+.import-page .local:has(.results) .drop svg{display:none}
+@media(max-width:980px){.import-page .workspace{grid-template-columns:minmax(0,1fr)}.import-page .workspace aside{grid-area:auto;position:static;max-height:none}}
 .import-page .local{min-width:0}.import-page .drop{min-height:195px}
 .import-page .results{display:grid;gap:12px;margin-top:14px}
 .import-page .result{padding:14px;border-radius:10px;border:1px solid #ffffff20;background:#ffffff08;min-width:0}
@@ -374,7 +348,7 @@ export default defineComponent({
 .import-page .result-meta label{display:grid;gap:4px;font-size:12px}.import-page .result-meta input{width:100%;min-width:0;padding:7px 10px;border:1px solid #ffffff28;border-radius:7px;background:#181e2b70;color:inherit}
 .import-page .result-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .import-page .result-actions .open{background:var(--aqua);color:#18232c}
-.import-page .secondary{padding:12px;border-radius:10px;background:#ffffff0b}.import-page .secondary>summary{cursor:pointer}.import-page .secondary .url{margin-top:12px}
+
 .import-page .import-limit{font-size:12px;opacity:.8;margin-top:8px}
 .import-page :focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
 </style>

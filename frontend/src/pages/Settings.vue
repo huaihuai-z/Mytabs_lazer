@@ -207,7 +207,7 @@ export default defineComponent({
                     <!-- 游戏（MyTabs 谱面播放器设置） -->
                     <template v-else-if="activeSection==='gameplay'" >
                         <div class="st-group-title">Tab Player</div>
-                        <label class="st-row st-select"><b>Style</b><select v-model="setting.scoreStyle"><option value="auto">Auto</option><option value="tab">Tab</option><option value="score">Score</option><option value="score-tab">Tab + Score</option><option value="horizontal-tab">Horizontal Tab</option></select></label>
+                        <label class="st-row st-select"><b>Style</b><select v-model="setting.scoreStyle"><option value="auto">Auto</option><option value="tab">Tab</option><option value="score">Score</option><option value="score-tab">Tab + Score</option><option value="horizontal-tab">滚动浏览（LiveGP）</option></select></label>
                         <label class="st-row st-select"><b>Tab/Score Color</b><select v-model="setting.scoreColor"><option value="light">Light</option><option value="dark">Dark</option></select></label>
                         <label class="st-row st-select"><b>Preferred Instrument</b><select v-model="setting.preferredInstrument"><option value="none">None</option><option value="bass">Bass</option><option value="guitar">Guitar</option></select></label>
                         <label class="st-row st-select"><b>Tab/Score Display Scale</b><select v-model.number="setting.scale"><option v-for="v in scales" :key="v" :value="v">{{Number((v*100).toFixed(2))}}%</option></select></label>
@@ -284,7 +284,7 @@ export default defineComponent({
 
 <style scoped lang="scss">
 // ======================================================================
-// MyTabs Pulse · 设置页 —— 版式与主浏览界面（Home.vue pulse）一致：
+// Mytabs-lazer · 设置页 —— 版式与主浏览界面（Home.vue pulse）一致：
 // 固定视口 + 768 设计单位缩放（--osu-zoom）、同款顶栏/底栏/小球、
 // 左 50% 导航 + 右 48.8% 内容、Pulse 调色与斜切控件。
 // ======================================================================

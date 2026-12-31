@@ -1,8 +1,8 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@coderline/alphatab-vite@1.8.4": "1.8.4_vite@7.3.7_sass-embedded@1.78.0",
-    "npm:@coderline/alphatab@1.8.4": "1.8.4",
+    "npm:@coderline/alphatab-vite@1.10.0": "1.10.0_vite@7.3.7",
+    "npm:@coderline/alphatab@1.10.0": "1.10.0_@coderline+alphatab-vite@1.10.0_vite@7.3.7",
     "npm:@foleyjs/core@2.7.0": "2.7.0",
     "npm:@fortawesome/fontawesome-svg-core@7.0.1": "7.0.1",
     "npm:@fortawesome/free-regular-svg-icons@7.0.1": "7.0.1",
@@ -78,15 +78,21 @@
     "@chainsafe/is-ip@2.1.0": {
       "integrity": "sha512-KIjt+6IfysQ4GCv66xihEitBjvhU/bixbbbFxdJ1sqCp4uJ0wuZiYBPhksZoy4lfaF0k9cwNzY5upEW/VWdw3w=="
     },
-    "@coderline/alphatab-vite@1.8.4_vite@7.3.7_sass-embedded@1.78.0": {
-      "integrity": "sha512-kUABf0FNMXZrr7TvHLUBTqpQQLrHXs9bIrsQMHHZXE0uIlH70yNSgbiuvm0SK0L5D07On5RD5InteJZIX9dacg==",
+    "@coderline/alphatab-vite@1.10.0_vite@7.3.7": {
+      "integrity": "sha512-DKbQYMvsXIIETHVTYzCHeDIao4aGynvy0+tPg7CGOb4ty5uNWvS//tL6a1v2zg/xWRZfMcuGEYzcLp6fgFNAHQ==",
       "dependencies": [
-        "magic-string",
+        "magic-string@1.5.2",
         "vite"
       ]
     },
-    "@coderline/alphatab@1.8.4": {
-      "integrity": "sha512-VN5rfTZZWgA63Ny1aDKCp02k3Qm9CHhg4Q9AnK0kHm7G+fNDNZo36TeToPDFoJ6VpB9+AHcCrHwHFUP1tKqdsw=="
+    "@coderline/alphatab@1.10.0_@coderline+alphatab-vite@1.10.0_vite@7.3.7": {
+      "integrity": "sha512-G+idVmESf0p7SI3JuUCF6zXZoN7plquSTAINSpx9fcoNfaLJID8VVeJ0yDQEmNa98dTs1f96BAz/0TjhdMrXJA==",
+      "dependencies": [
+        "@coderline/alphatab-vite"
+      ],
+      "optionalPeers": [
+        "@coderline/alphatab-vite"
+      ]
     },
     "@esbuild/aix-ppc64@0.28.2": {
       "integrity": "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==",
@@ -472,7 +478,7 @@
         "@vue/compiler-ssr",
         "@vue/shared",
         "estree-walker",
-        "magic-string",
+        "magic-string@0.30.21",
         "postcss",
         "source-map-js"
       ]
@@ -671,6 +677,12 @@
     },
     "magic-string@0.30.21": {
       "integrity": "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==",
+      "dependencies": [
+        "@jridgewell/sourcemap-codec"
+      ]
+    },
+    "magic-string@1.5.2": {
+      "integrity": "sha512-2qRBu+k3e4ZLm5+37y3SCuyZTKnb0wu+yl31AHzCOS18Ys4KU4KRhcVb07LEGwiU7biGuHR1Bc6bWlovOUByaA==",
       "dependencies": [
         "@jridgewell/sourcemap-codec"
       ]
@@ -999,8 +1011,8 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@coderline/alphatab-vite@1.8.4",
-        "npm:@coderline/alphatab@1.8.4",
+        "npm:@coderline/alphatab-vite@1.10.0",
+        "npm:@coderline/alphatab@1.10.0",
         "npm:@foleyjs/core@2.7.0",
         "npm:@fortawesome/fontawesome-svg-core@7.0.1",
         "npm:@fortawesome/free-regular-svg-icons@7.0.1",

@@ -95,8 +95,44 @@ async function waitServer(timeoutMs = 40000) {
     throw new Error("播放器服务启动超时");
 }
 
+let playerCreated = false;
+async function firstLibrary() {
+    const target = path.join(app.getPath("userData"),"data","tabs");
+    if (process.env.MYTABS_SMOKE === "1" || fs.existsSync(target)) return true;
+    const library = require("./library.js");
+    const dirs = library.sources(app.getPath("appData"));
+    if (!dirs.length) return true;
+    const {response} = await dialog.showMessageBox({
+        title:"Mytabs-lazer", type:"question", message:"发现旧版 MyTabs 曲库",
+        detail:"请先关闭旧版。合并会复制谱面、同目录音频和评分到独立曲库，原库保持不变。请预留足够的磁盘空间。浏览器设置和录音对齐缓存不会迁移。\n\n"+dirs.join("\n"),
+        buttons:["合并副本","从空库开始","退出"], defaultId:0, cancelId:2,
+    });
+    if (response !== 0) return response === 1;
+    const progress = new BrowserWindow({width:440,height:155,resizable:false,closable:false,
+        autoHideMenuBar:true,title:"Mytabs-lazer",backgroundColor:"#201b31",
+        webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
+    try {
+        await progress.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
+            '<body style="font:16px system-ui;color:#ece4ff;text-align:center;padding:24px">正在合并谱面副本，请稍候…<br><progress style="width:80%;accent-color:#ab8bff;margin-top:12px"></progress></body>'));
+        const result = await library.merge(dirs,target,n => {
+            if (n % 10 === 0) progress.setTitle("Mytabs-lazer · 已复制 " + n + " 份");
+        });
+        await dialog.showMessageBox(progress,{message:"已合并 "+result.count+" 份谱面，跳过 "+result.duplicates+" 份重复副本。"});
+    } finally {
+        progress.destroy();
+    }
+    return true;
+}
+
 app.whenReady().then(async () => {
     if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+    try {
+        if (!await firstLibrary()) { app.quit(); return; }
+    } catch (error) {
+        dialog.showErrorBox("Mytabs-lazer","曲库初始化失败，原库未改动。\n"+error.message);
+        app.quit();
+        return;
+    }
     session.defaultSession.webRequest.onBeforeSendHeaders((details,done)=>{
         const u=new URL(details.url);
         if(u.origin===BASE||u.origin===BASE.replace("http:","ws:"))
@@ -130,7 +166,7 @@ app.whenReady().then(async () => {
     }
 
     backend.once("error", (error) => {
-        dialog.showErrorBox("MyTabs Pulse", error.message);
+        dialog.showErrorBox("Mytabs-lazer", error.message);
         app.quit();
     });
     try {
@@ -157,7 +193,7 @@ app.whenReady().then(async () => {
         minHeight: 600,
         show: process.env.MYTABS_SMOKE!=="1",
         fullscreen: process.env.MYTABS_SMOKE!=="1", // 与 osu!lazer 一致，默认全屏启动
-        title: "MyTabs Pulse",
+        title: "Mytabs-lazer",
         backgroundColor: "#1c1931",
         autoHideMenuBar: true,
         webPreferences: {
@@ -168,6 +204,26 @@ app.whenReady().then(async () => {
         },
     });
 
+    playerCreated = true;
+    // Restrict capture to the local top-level player and audio-only requests.
+    const localFrame = (wc,url,details) => {
+        try {
+            return wc===win.webContents && details.isMainFrame===true && new URL(url).origin===BASE;
+        } catch { return false; }
+    };
+    const ses=win.webContents.session;
+    ses.setPermissionCheckHandler((wc,permission,origin,details)=>{
+        if(permission==="media")return localFrame(wc,origin,details) && details.mediaType==="audio";
+        return permission==="fullscreen" || permission==="clipboard-sanitized-write";
+    });
+    ses.setPermissionRequestHandler((wc,permission,callback,details)=>{
+        if(permission==="media"){
+            const types=details.mediaTypes;
+            callback(localFrame(wc,details.requestingUrl,details) && types?.length===1 && types[0]==="audio");
+            return;
+        }
+        callback(permission==="fullscreen" || permission==="clipboard-sanitized-write");
+    });
     // 音源覆盖：把 /soundfont/* 重定向到磁盘上的高保真 SF2
     try {
         const sfFile = soundfontPath();
@@ -287,4 +343,4 @@ app.on("before-quit", () => {
     }
 });
 
-app.on("window-all-closed", () => app.quit());
+app.on("window-all-closed", () => { if (playerCreated) app.quit(); });

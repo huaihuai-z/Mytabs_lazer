@@ -1,25 +1,39 @@
-import original from './vite.config.node.mjs';
-// Apply the same voice envelope in the main, worker and worklet builds.
-function decayPlugin(){
+﻿import original from './vite.config.node.mjs';
+// Keep the extension local to the bundled 1.10.0 engine. A gain command
+// must never reset the live per-note bend or affect other strings.
+export function decayPlugin(){
  return {name:'mytabs-voice',enforce:'pre',transform(code,id){
- if(!id.endsWith('/alphaTab.core.mjs')||code.includes('voice.mtLevel'))return;
- const patch=(a,b)=>{if(!code.includes(a))throw Error('Unexpected alphaTab version: '+a);code=code.replace(a,b)};
- patch('case MidiEventType.PerNotePitchBend: return new NoteBendEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "noteKey"), JsonHelper.getValue(midiEvent, "value"));',
- 'case MidiEventType.PerNotePitchBend: {const e=new NoteBendEvent(track,tick,JsonHelper.getValue(midiEvent,"channel"),JsonHelper.getValue(midiEvent,"noteKey"),JsonHelper.getValue(midiEvent,"value"));e.mtLoss=JsonHelper.getValue(midiEvent,"mtLoss");return e;}');
- patch('o.set("noteKey", midiEvent.noteKey);\n\t\t\t\to.set("value", midiEvent.value);','o.set("noteKey", midiEvent.noteKey);if(midiEvent.mtLoss)o.set("mtLoss",midiEvent.mtLoss);o.set("value", midiEvent.value);');
- patch('let perNotePitchWheel = noteBend.value;',`if(noteBend.mtLoss>0){
- const ch=noteBend.channel;
- const k=noteBend.noteKey+(this._transpositionPitches.get(ch)||0)+(this._liveTranspositionPitches.get(ch)||0);
- const gain=Math.pow(10,-noteBend.mtLoss/20);
- for(const v of this._voices)if(v.playingChannel===ch&&v.playingKey===k&&v.playingPreset!==-1&&v.ampEnv.segment<VoiceEnvelopeSegment.Release)v.mtTarget=Math.min(v.mtTarget,gain);
- break;
+ if(!id.endsWith('/alphaTab.core.mjs')||code.includes('this.mtLevel'))return;
+ const patch=(a,b)=>{
+   if(code.split(a).length!==2)throw Error('Unexpected alphaTab layout: '+a);
+   code=code.replace(a,()=>b);
+ };
+ // Capture generated timing and percussion mapping without changing MIDI events.
+ // Adapted from the LiveGP note callback for alphaTab 1.10.
+ patch('generator.tickLookup.multiBarRestInfo = this._buildMultiBarRestInfo(score);',
+       'generator.tickLookup.multiBarRestInfo = this._buildMultiBarRestInfo(score);generator.tickLookup.mtPracticeNotes=new Map();');
+ patch('if (noteSoundDuration <= 0) return;', "if (noteSoundDuration <= 0) return;\n const mtNotes=this.tickLookup.mtPracticeNotes;\n if(mtNotes){\n   if(!mtNotes.has(track.index))mtNotes.set(track.index,[]);\n   const mutedInChord=note.isDead&&note.beat.notes.some(n=>!n.isDead&&!n.isStaccato);\n   const hold=note.isStringed&&!note.isStaccato&&(note.isPalmMute||mutedInChord);\n   mtNotes.get(track.index).push({note,voice:staff.index*32+note.beat.voice.index,at:noteStart,\n      end:noteStart+Math.max(1,noteSoundDuration,hold?beatDuration:0),pitch:noteKey});\n }\n ");
+ const read='new NoteBendEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "noteKey"), JsonHelper.getValue(midiEvent, "value"))';
+ patch('case 96: return '+read+';', 'case 96: {const e='+read+';e.mtLoss=JsonHelper.getValue(midiEvent,"mtLoss");return e;}');
+ const write='o.set("noteKey", midiEvent.noteKey);\n\t\t\t\to.set("value", midiEvent.value);';
+ patch(write,write+'if(midiEvent.mtLoss)o.set("mtLoss",midiEvent.mtLoss);');
+ const convert='key: e.noteKey,\n\t\t\tvalue: e.value';
+ patch(convert,convert+',mtLoss:e.mtLoss');
+ const bend='synth.noteBend(ev.channel, ev.key + this._keyShift(ev.channel), ev.value * 16384 / 4294967296);';
+ patch(bend,'if(ev.mtLoss>0)synth.mtFade(ev.channel,ev.key+this._keyShift(ev.channel),ev.mtLoss);else '+bend);
+ patch('noteBend(channel, key, value) {',`
+ mtFade(channel,key,loss){
+   const gain=Math.pow(10,-loss/20),pool=this._pool;
+   for(let i=pool.activeCount-1;i>=0;i--){
+     const v=pool.activeVoiceAt(i);
+     if(v.isActive&&v.channel===channel&&v.key===key)v.mtTarget=Math.min(v.mtTarget,gain);
+   }
  }
- let perNotePitchWheel = noteBend.value;`);
- patch('voice.playingKey = key;', 'voice.playingKey = key;voice.mtLevel=voice.mtTarget=1;voice.mtRate=1-Math.exp(-1/(this.outSampleRate*.014));');
- // Smooth at audio sample rate in each output layout. Reset every reused voice.
- const token='if (tmpLowpass.active) value = tmpLowpass.process(value);';
- if(code.split(token).length!==4)throw Error('voice layouts changed');
- code=code.replaceAll(token,token+'if(this.mtTarget<1){this.mtLevel+=(this.mtTarget-this.mtLevel)*this.mtRate;value*=this.mtLevel;}');
+ noteBend(channel, key, value) {`);
+ const reset='this.noteBendOffset = 0;';
+ patch(reset,reset+'this.mtLevel=this.mtTarget=1;this.mtRate=1-Math.exp(-1/(sampleRate*.014));');
+ const sample='const sample = x * (volEnv[i] * finalGain);';
+ patch(sample,'if(this.mtTarget<1){this.mtLevel+=(this.mtTarget-this.mtLevel)*this.mtRate;finalGain*=this.mtLevel;}'+sample);
  return {code,map:null};
  }};
 }

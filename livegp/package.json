@@ -1,0 +1,38 @@
+{
+  "name": "livegp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "bench": "node scripts/bench.mjs",
+    "build": "tsc --noEmit && vite build",
+    "build:online": "tsc --noEmit && vite build --mode online && node scripts/package.mjs --online",
+    "build:toy:ab": "tsc --noEmit && vite build --mode toy-a && node scripts/package.mjs --toy-a && vite build --mode toy-b && node scripts/package.mjs --toy-b",
+    "build:toy": "tsc --noEmit && vite build --mode toy && node scripts/package.mjs --toy",
+    "test:online": "node --test --test-concurrency=1 scripts/hosting.test.mjs scripts/offline.test.mjs",
+    "preview": "vite preview",
+    "test": "node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "1.9.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
+    "@tombatossals/chords-db": "^0.5.1",
+    "@tonaljs/chord": "6.1.2",
+    "fflate": "^0.8.2",
+    "idb-keyval": "^6.2.1",
+    "lucide": "^0.562.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "playwright": "^1.56.0",
+    "prettier": "^3.7.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  },
+  "version": "1.1.0"
+}
+

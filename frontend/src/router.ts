@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
                         component: TabEditor,
                     },
                     {
+                        name: "compose",
+                        meta: { hideFooter: true, fullscreen: true },
+                        path: "/compose/:id?",
+                        component: () => import("./pages/Compose.vue"),
+                    },
+                    {
                         name: "tabNew",
                         path: "/new-tab",
                         component: TabNew,
@@ -105,7 +111,7 @@ router.beforeEach((to, from, next) => {
 // Check the session before mounting either protected screen. A failed check
 // is distinct from a signed-out user, so an offline request can be retried.
 router.beforeEach(async (to, from) => {
-    if (window.isDemo || !["home","settings"].includes(String(to.name))) return;
+    if (window.isDemo || !["home","settings","compose"].includes(String(to.name))) return;
     try {
         const user=await session();
         status.authError=false;
@@ -115,5 +121,6 @@ router.beforeEach(async (to, from) => {
     } catch { status.authError=true; }
 });
 router.afterEach((to,from,failure)=>{
+    if(!failure && to.name==="home" && from.params.id) status.focusTab=String(from.params.id);
     if(!failure && (from.name==="tabNew" || from.path.includes("/edit/"))) status.refresh++;
 });

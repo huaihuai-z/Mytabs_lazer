@@ -134,7 +134,7 @@ window.addEventListener(
             else ipcRenderer.send("zoom-reset");
             return;
         }
-        if (e.repeat || isTyping(e.target)) {
+        if (e.repeat || isTyping(e.target) || document.querySelector("dialog[open]")) {
             return;
         }
 
@@ -142,6 +142,7 @@ window.addEventListener(
         if (document.querySelector(".ss.pulse, .stage-loading") &&
             (e.key === "Escape" || (e.ctrlKey && e.code === "KeyF"))) return;
         // Esc：返回上一级；已经到最底层时什么都不做（与导航栏 Back 按钮同一函数）
+        if (e.key === "Escape" && document.querySelector(".score-page")) return;
         if (e.key === "Escape" && !e.defaultPrevented) {
             if (navCanGoBack()) {
                 e.preventDefault();

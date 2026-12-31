@@ -1,6 +1,6 @@
 <script>
 // 与 backend/scoreAnalyzer.ts 的 ANALYTICS_VERSION 保持一致；不一致的旧缓存会被重新扫描。
-const ANALYTICS_VERSION = 6;
+const ANALYTICS_VERSION = 7;
 // Layered vector glass. Only the two crossfade slots hold rendered artwork.
 function glassArtwork(tone, variant, drift) {
     const n=parseInt(tone.slice(1),16);
@@ -774,7 +774,8 @@ export default defineComponent({
             this.scene="browse";
             this.coldStart=false;
             if(this.activeTabId)this.loadPreview(this.activeTabId,false);
-            if(this._loadedVersion!==status.refresh || Date.now()-this._loadedAt>120000)this.reloadLibrary();
+            if(this._loadedVersion!==status.refresh || Date.now()-this._loadedAt>120000 || (status.focusTab && !this.tabList.some(t=>String(t.id)===status.focusTab)))this.reloadLibrary();
+            else this.restorePlayedTab();
         }
     },
     deactivated(){clearTimeout(this._maxTimer);this.suspendLibrary()},
@@ -983,6 +984,7 @@ animateFold() {
                 if(this._disposed||this._libraryRequest!==request)return;
                 if(!restoring)this.initSelection();
                 else this.ensureSelection(false);
+                this.restorePlayedTab();
                 this.finishBoot();
             }catch(err){
                 if(this._libraryRequest!==request || this._disposed)return;
@@ -1305,6 +1307,38 @@ animateFold() {
         },
 
         // ---------- selection ----------
+        restorePlayedTab() {
+            const id=status.focusTab;
+            if(!id || this._disposed)return;
+            status.focusTab="";
+            if(!this.tabList.some(t=>String(t.id)===id))return;
+            const find=()=>this.flatSets.find(s=>s.tabs.some(t=>t.id===id));
+            if(!find()){
+                // An import or metadata change can move the song outside a filter.
+                this.searchQuery=this.techFilter="";
+                this.collection="all"; this.showConverts=true;
+                this.starMin=SS_MIN; this.starMax=SS_MAX;
+            }
+            const set=find();
+            if(!set)return;
+            const tab=set.tabs.find(t=>t.id===id);
+            this.stopGlide();
+            this.selectedSetKey=this.expandedKey=set.key;
+            this.selectedTabId=this.tabChoice[set.key]=this.bandChoice[tab.artist.toLowerCase()]=id;
+            this.openBandKey=this.viewGroups.find(g=>g.sets.includes(set))?.key || "";
+            this.persistLast(id);
+            this.$nextTick(()=>requestAnimationFrame(()=>{
+                if(this._disposed || this.selectedTabId!==id)return;
+                const list=this.$refs.carousel;
+                const row=list?.querySelector('[data-row="'+CSS.escape(id)+'"]');
+                if(!row)return;
+                this.stopGlide();
+                let y=0, node=row;
+                while(node && node!==list){y+=node.offsetTop;node=node.offsetParent}
+                if(!node)y=row.offsetTop-list.offsetTop;
+                list.scrollTo({top:Math.max(0,y-list.clientHeight*.38),behavior:"instant"});
+            }));
+        },
         initSelection() {
             let savedTab = "";
             try { savedTab = localStorage.getItem("mytabs_ss_last") || ""; } catch { /* ignore */ }
@@ -2535,7 +2569,7 @@ animateFold() {
         <!-- G5：全屏连续暗化渐变遮罩（无横向硬边、无竖向斜缝） -->
         <div class="screen-shade" aria-hidden="true"></div>
 
-        <PulseHeader :inert="scene !== 'browse' || playMenuOpen || loaderOn" />
+        <PulseHeader @tune="_previewAudio?.pause()" :inert="scene !== 'browse' || playMenuOpen || loaderOn" />
         <div v-if="refreshError || (ready && refreshing)" class="refresh-bar" role="status">
             {{refreshError || '正在更新曲库…'}} <button v-if="refreshError" @click="reloadLibrary">重试</button>
         </div>
@@ -2790,6 +2824,7 @@ animateFold() {
                     <div class="empty-results" v-if="flatSets.length === 0">
                         <div class="er-title">{{ tabList.length ? "没有找到符合条件的谱面" : "曲库还是空的" }}</div>
                         <button v-if="!tabList.length" class="er-btn" @click="go('/new-tab')">导入第一份谱面</button>
+                        <button v-if="!tabList.length" class="er-btn" @click="go('/compose')">创作弹唱谱</button>
                         <button v-if="tabList.length" class="er-btn" @click="resetFilters">重置筛选</button>
                     </div>
                     <div class="car-bottom-space"></div>
@@ -2858,7 +2893,8 @@ animateFold() {
 
         <!-- Options popover -->
         <div class="pop-panel options-panel" v-if="optionsOpen" @click.stop>
-            <button class="op-item" @click="go('/new-tab')"><font-awesome-icon icon="plus" /> 导入 / 新建谱面</button>
+            <button class="op-item" @click="go('/new-tab')"><font-awesome-icon icon="plus" /> 导入谱面</button>
+                <button class="op-item" @click="go('/compose')">✎　创作谱面</button>
             <button class="op-item" @click="go('/settings')"><font-awesome-icon icon="gear" /> 设置</button>
             <button class="op-item" @click="resetFilters"><font-awesome-icon icon="rotate" /> 重置筛选与排序</button>
             <div class="op-sep"></div>
@@ -3260,7 +3296,7 @@ animateFold() {
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 
-// MyTabs Pulse. Unit scale is inherited from main.ts (768 logical pixels high).
+// Mytabs-lazer. Unit scale is inherited from main.ts (768 logical pixels high).
 .ss.pulse { position:fixed; inset:0; height:auto; width:auto; overflow:clip; }
 .pulse {
     --ease: cubic-bezier(.2,.86,.25,1);

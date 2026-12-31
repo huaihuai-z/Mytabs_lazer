@@ -1,7 +1,7 @@
 {
-  "name": "mytabs-pulse",
-  "productName": "MyTabs Pulse",
+  "name": "mytabs-lazer",
+  "productName": "Mytabs-lazer",
   "private": true,
-  "version": "0.68.1",
+  "version": "0.70.0",
   "main": "main.js"
 }

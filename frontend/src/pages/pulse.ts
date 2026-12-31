@@ -2,7 +2,7 @@ import {reactive,watch} from "vue";
 import {baseURL} from "../app.ts";
 export const defaults = {zoom:1, showFps:false, orbitLimit:60, typeSearch:true, previewVolume:100, effectVolume:100};
 export const prefs=reactive({...defaults});
-export const status=reactive({saveFailed:false, refresh:0, user:"", userKey:"", authError:false});
+export const status=reactive({focusTab:"",saveFailed:false, refresh:0, user:"", userKey:"", authError:false});
 const key="mytabs_pulse_display";
 try{
     const p=JSON.parse(localStorage.getItem(key)||"{}");

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>MyTabs · 滚动演奏（LiveGP）</title>
+    <link rel="icon" type="image/svg+xml" href="./src/livegp.svg" />
+    <!-- engine -->
+  </head>
+  <body>
+    <div id="mobileSong" dir="auto"></div>
+    <div id="liveBar" hidden>
+      <strong id="liveTitle" dir="auto"></strong><b id="liveSection" dir="auto"></b><span id="liveBeat" dir="ltr"></span>
+      <b id="liveChord" dir="ltr"></b><button id="liveMore" aria-label="演奏控制">•••</button>
+    </div>
+    <header>
+      <button id="mytabsReturn" hidden title="返回曲库">‹ 返回</button>
+      <button id="mytabsOverview" hidden title="切换至全览视图">全览</button>
+      <strong dir="ltr"><i data-lucide="audio-lines"></i>MyTabs</strong>
+      <button data-page="library" title="曲库与导入">
+        <i data-lucide="folder-open"></i><span id="song" dir="auto">曲库</span>
+      </button>
+      <select id="track" aria-label="当前音轨"></select>
+      <select id="mode" aria-label="播放模式">
+        <option value="全曲">全曲</option>
+        <option value="独奏">独奏</option>
+        <option value="伴奏">伴奏</option>
+      </select>
+      <select id="quickZoom" aria-label="乐谱缩放" title="乐谱缩放"></select>
+      <div class="meta">
+        <button id="key" data-page="pitch">调号</button><span id="meter" dir="ltr"></span
+        ><button id="bpm" dir="ltr" data-page="practice">BPM</button
+        ><button id="bar" dir="ltr" data-page="sections">小节</button>
+      </div>
+      <nav>
+        <button data-page="mixer" title="混音器">
+          <i data-lucide="sliders-vertical"></i></button
+        ><button id="theme" title="日夜模式"></button
+        ><button data-page="settings" title="设置">
+          <i data-lucide="settings"></i>
+        </button>
+        <button
+          data-page="about"
+          title="版权与更新记录"
+          aria-label="版权与更新记录"
+        >
+          <i data-lucide="copyright"></i>
+        </button>
+      </nav>
+    </header>
+    <section id="transport">
+      <button id="prev" title="上一小节"><i data-lucide="skip-back"></i></button
+      ><button id="play" title="播放 / 暂停" disabled></button
+      ><button id="next" title="下一小节">
+        <i data-lucide="skip-forward"></i></button
+      ><time id="time" dir="ltr">00:00 / 00:00</time
+      ><input
+        type="range"
+        id="seek"
+        dir="ltr"
+        step="any"
+        aria-label="播放位置"
+        min="0"
+        max="1000"
+        value="0"
+      /><button id="audioBtn" title="音频轨与对齐" aria-label="音频轨与对齐">
+        <i data-lucide="audio-lines"></i><span>音频轨</span>
+      </button>
+      <button data-page="practice" id="practice" title="循环与练习">
+        <i data-lucide="repeat"></i><span>练习</span></button
+      ><button data-page="sections" title="段落">
+        <i data-lucide="list-music"></i>
+      </button>
+    </section>
+    <div id="segments" dir="ltr"></div>
+    <div id="audioLane" dir="ltr" hidden>
+      <canvas aria-label="音频波形，点击定位"></canvas>
+    </div>
+    <div id="toolbar">
+      <section id="tools">
+        <select id="view" aria-label="谱表"></select
+        ><select id="voice" aria-label="声部"></select
+        ><span id="sound" dir="auto"></span><span id="hint"></span>
+        <div id="progression"></div>
+        <button id="layout"></button>
+      </section>
+      <button id="stageToggle" title="显示或隐藏乐器 (I)" aria-controls="instrument">隐藏乐器</button>
+      <button id="liveEnter" title="演奏模式 (F)" aria-label="演奏模式">⛶</button>
+    </div>
+    <main>
+      <div id="scoreArea">
+        <div id="countdown" hidden></div>
+        <div id="viewport" dir="ltr"><div id="score"></div></div>
+        <div id="empty">正在准备乐谱…</div>
+        <div id="liveControls" hidden>
+          <button id="livePlay" class="primary">播放</button>
+          <button id="liveLock">锁定</button>
+          <button id="liveExit">退出演奏</button>
+        </div>
+      </div>
+      <div id="lyric" hidden></div>
+    </main>
+    <footer>
+      <div id="instrumentTools"></div>
+      <div id="instrument" dir="ltr"></div>
+      <aside id="chordPreview" dir="ltr" hidden>
+        <div><span id="previewCaption">下一和弦</span> <small id="previewSource"></small></div>
+        <strong id="previewName"></strong>
+        <div id="previewShape"></div>
+      </aside>
+    </footer>
+    <div id="rotate" hidden>
+      横屏可以看到更多小节和品格 <button class="hostMode">切换横屏</button> <button id="dismissRotate">继续竖屏</button>
+    </div>
+    <dialog id="panel">
+      <div class="title">
+        <button id="backToSettings" hidden>‹ 返回设置</button>
+        <b></b><button id="panelClose" title="关闭"><i data-lucide="x"></i></button>
+      </div>
+      <article></article>
+      <div id="practiceFooter" hidden>
+        <span id="loopRange" role="status"></span>
+        <div class="loopActions">
+          <button id="exitLoop" hidden>退出循环</button>
+          <button id="startLoop" class="primary" data-action="loop"></button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="licensePanel" aria-labelledby="licenseTitle">
+      <div class="title">
+        <b id="licenseTitle">使用条款与第三方许可</b>
+        <button aria-label="关闭许可" autofocus><i data-lucide="x"></i></button>
+      </div>
+      <article tabindex="0"></article>
+    </dialog>
+    <dialog id="audioPanel">
+      <div class="title">
+        <b>音频轨与对齐</b><button id="audioClose" aria-label="关闭"><i data-lucide="x"></i></button>
+      </div>
+      <article>
+        <div id="audioInfo"></div>
+        <div class="line audioFiles">
+          <button id="connectAudio" class="primary">选择本地音频</button
+          ><button id="disconnectAudio">解除关联</button>
+        </div>
+        <input
+          id="audioInput"
+          type="file"
+          accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aac"
+          hidden
+        />
+        <div id="audioControls" hidden>
+          <div class="line audioPlayback">
+            <button id="audioPlay">播放</button
+            ><button id="audioMute">静音</button
+            ><button id="audioSolo">独奏</button
+            ><label
+              >音量<input
+                type="range"
+                id="audioGain"
+                min="0"
+                max="100" /><output id="audioLevel" for="audioGain"></output
+            ></label>
+          </div>
+          <div class="line">
+            <label>波形皮肤
+              <select id="waveSkin">
+                <option value="auto">跟随主题</option>
+                <option value="sea">海蓝</option>
+                <option value="iris">鸢尾紫</option>
+                <option value="amber">琥珀</option>
+                <option value="rose">蔷薇</option>
+              </select>
+            </label>
+          </div>
+          <canvas
+            id="audioPlot"
+            dir="ltr"
+            aria-label="上方波形与下方频谱，点击定位"
+          ></canvas>
+          <div class="line">
+            <span id="audioClock"></span
+            ><select id="audioZoom" aria-label="波形显示范围">
+              <option value="0.5">0.5 秒</option>
+              <option value="10" selected>10 秒</option>
+              <option value="2">2 秒</option>
+              <option value="30">30 秒</option>
+              <option value="0">全曲</option>
+            </select>
+          </div>
+          <div class="line">
+            <button id="addSync">当前位置加点</button>
+            <select id="syncList" aria-label="选择同步点"></select>
+            <label>音频秒数<input type="number" step="0.001" id="syncTime"/></label>
+            <button id="deleteSync">删点</button>
+          </div>
+          <p id="syncMessage" role="status"></p>
+          <div class="line audioOffset">
+            <button id="earlier">提前 10 ms</button
+            ><label
+              >延迟 ms<input type="number" step="1" id="audioDelay" /></label
+            ><button id="later">推后 10 ms</button>
+          </div>
+          <div class="line">
+            <button id="resetDelay">恢复原谱对齐</button
+            ><label>显示波形栏<input type="checkbox" id="showLane" /></label>
+          </div>
+          <p>
+            点波形定位。拖动顶部圆点改变对应的谱面位置，或输入音频秒数。同步点按歌曲保存。整体延迟另计，负数提前，正数推后。
+          </p>
+        </div>
+      </article>
+    </dialog>
+    <div id="notice" hidden role="status"></div>
+    <input
+      type="file"
+      id="import"
+      accept=".gp,.gp3,.gp4,.gp5,.gpx"
+      hidden
+    /><input type="file" id="sf" accept=".sf2,.sf3" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+

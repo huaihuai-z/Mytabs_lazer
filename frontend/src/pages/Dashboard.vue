@@ -19,7 +19,7 @@ export default defineComponent({
     beforeUnmount(){cancelAnimationFrame(this._frame);this._importOff?.()},
     computed:{
         fullscreen(){return this.$route.meta.fullscreen},
-        blocked(){return status.authError && ["home","settings"].includes(this.$route.name)}
+        blocked(){return status.authError && ["home","settings","compose"].includes(this.$route.name)}
     },
     watch:{
         $route(){this.fixedNavbar=false;this.updateCanGoBack()},
