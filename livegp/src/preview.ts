@@ -98,8 +98,14 @@ export function preview(model,tr,timeline,p,tick,capo,chordName,asShape,diagram)
     if (!cache.shapes.has(key))
       cache.shapes.set(key,fingerings({name,obj:event.obj},tr.staff,capo,tr.frets)[0]);
     const choice = cache.shapes.get(key);
-    f = choice?.f;
-    source = choice?.source === "原谱" ? "原谱" : "参考";
+    // Unusual GP symbols can be outside the chord dictionary. Only trust
+    // an explicit diagram from this track, never another instrument's shape.
+    const strings = event.obj?.strings;
+    const original = strings?.length === tr.staff.tuning.length &&
+      strings.every(n=>Number.isInteger(n) && n>=-1 && n<=tr.frets-capo) &&
+      strings.filter(n=>n>=0).length>=2 ? [...strings].reverse() : null;
+    f = original ?? choice?.f;
+    source = original || choice?.source === "原谱" ? "原谱" : "参考";
   }
   document.getElementById("previewName").textContent = title;
   document.getElementById("previewSource").textContent = f ? source : "";

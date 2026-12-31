@@ -36,3 +36,24 @@ test("bass borrows names without copying guitar fingering, keyboard is excluded"
   assert.equal(e.obj,undefined);
   assert.deepEqual(changes(model,keys,-1,timeline),[]);
 });
+test("an unfamiliar symbol can still have a valid same-track diagram", async ()=>{
+  const { createServer }=await import("vite");
+  const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true}});
+  const nodes=new Map();
+  const old=globalThis.document;
+  try {
+    const {preview}=await vite.ssrLoadModule("/src/preview.ts");
+    const tr=track(4,33,0);
+    tr.staff.capo=0;
+    tr.frets=22;
+    tr.beats=[tr.beats[0]];
+    tr.beats[0].b.chord={name:"?",strings:[-1,2,2,0]};
+    globalThis.document={getElementById(id){if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)}};
+    preview({tracks:[tr],chords:[]},tr,timeline,{voice:-1},0,0,x=>x,false,f=>f.join(","));
+    assert.equal(nodes.get("previewShape").innerHTML,"0,2,2,-1");
+    assert.equal(nodes.get("previewSource").textContent,"原谱");
+  } finally {
+    globalThis.document=old;
+    await vite.close();
+  }
+});
