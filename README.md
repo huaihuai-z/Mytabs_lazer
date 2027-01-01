@@ -26,20 +26,33 @@ Switch between the full score and LiveGP scrolling view without losing your plac
 
 Select a note on the full score to edit its bar. Each grid cell spans half a beat. Press **Space** to play or pause, or **Delete** to clear a cell. The draft and saved score use the same synthesizer. Editing during playback briefly reloads the score.
 
+## Tune your instrument
+
+![Built-in tuner set to DADGAD](docs/media/tuner.png)
+
+<sub>Choose a tuning, set each string's target pitch and see deviations in cents.<br>选择调弦方案，逐弦设定目标音高，实时查看音分偏差。</sub>
+
+Open the tuner from the top bar or score view. It supports:
+
+- 4–5 string basses and 6–8 string guitars.
+- Standard, Drop, Open and DADGAD tunings, as available for each instrument. Create and save custom tunings or load the current score's tuning.
+- Built-in microphone or USB audio interface inputs, with input channel selection when available.
+- Automatic string detection, manual string lock, reference tones and adjustable A4 calibration (420–460 Hz).
+
+Pitch detection runs locally. Microphone audio is neither recorded nor uploaded.
+
 ## Organise your library
 
 | [![Browsing tabs](docs/media/browse.webp)](docs/media/collection.png) | [![Adjusting difficulty](docs/media/rating.webp)](docs/media/import.png) |
 | --- | --- |
 | <sub>Browse by artist and difficulty.<br>按艺人和难度浏览曲库。</sub> | <sub>Compare reference songs and adjust the rating by 0.25★.<br>对照参考曲目，以 0.25★ 为单位微调难度。</sub> |
 
-The tuner supports 4–5 string basses and 6–8 string guitars, including custom tunings.
-
 <sub>Playback demos · Buckethead’s <em>Soothsayer</em>, tab credited to BEADHANGERONE. Editor demo · <em>Violet Study</em>.<br>播放演示选自 Buckethead《Soothsayer》，原谱署名 BEADHANGERONE。创作演示使用《Violet Study》。</sub>
 
 ## Install or build
 
 - **Installer** · Open **Mytabs Lazer.exe**, choose the folder and tick the desktop shortcut if you want one. The local demo edition includes Buckethead’s *Soothsayer* on first launch. Existing libraries are left intact.
-- **Portable build** · Download a verified Windows artifact, extract both the artifact and its inner ZIP, then start **Mytabs-lazer.exe**. Keep the resources and DLLs together. Public builds contain no personal scores. GitHub’s source ZIP requires a build.
+- **Portable build** · Download the Windows x64 ZIP from [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases/latest), extract it and start **Mytabs-lazer.exe**. Keep the resources and DLLs together. Public builds contain no personal scores. GitHub’s source ZIP requires a build.
 - **From source** · On Windows x64 with PowerShell, Node.js 24.19.0 and Deno 2.9.7, run `./scripts/build.ps1`. See [installer packaging](installer/README.md). The app UI is primarily Simplified Chinese.
 
 Close the app before backing up `%APPDATA%\Mytabs-lazer\data`. Older MyTabs libraries can be copied during first launch. Imported settings and audio alignment may need to be set again.
@@ -52,12 +65,13 @@ Mytabs Lazer 是 Windows x64 桌面吉他谱工具。可以在整张谱上写弹
 
 - **弹唱工作台** · 点击六线谱上的音符定位小节，选择分解或扫弦伴奏，再逐格加入击弦、勾弦和滑音。每格半拍，空格播放或暂停，Delete 清空选中格。草稿与正式播放使用同一合成器，编辑后会短暂重新制谱。
 - **滚动练习** · 全览下按住 Ctrl 滚动滚轮缩放。切换至 LiveGP 时保留位置。点击「章节」跳转或循环段落。原谱没有标记时，可输入起始小节手动添加。指板右侧预告下一和弦，切到鼓轨可查看击打高亮。
-- **调弦与曲库** · 支持 4、5 弦贝斯和 6、7、8 弦吉他，可自定义调弦。导入时参考同档曲目微调难度，或恢复自动评分。
+- **调音器** · 在顶栏或谱面内打开，支持 4、5 弦贝斯和 6、7、8 弦吉他，提供标准、Drop、开放式及 DADGAD 等调弦预设（随乐器类型而异），可保存自定义方案或载入当前分谱的调弦。通过电脑内置麦克风或 USB 声卡收音，支持声道选择、自动识弦、手动锁弦、音分显示、参考音与 A4 基准音调整（420–460 Hz）。音高分析在本机完成，不录制、不上传。
+- **曲库** · 导入时参考同档曲目微调难度，或恢复自动评分。
 
 ### 安装与数据
 
 - **安装包** · 打开 **Mytabs Lazer.exe**，选择位置并按需勾选桌面快捷方式。本地演示版首次建库时带有 Buckethead 的《Soothsayer》，不会覆盖现有曲库。
-- **便携版** · 在上方 Windows builds 中下载通过测试的构建产物，解压外层和内层 ZIP，双击 **Mytabs-lazer.exe**。请保留资源目录及 DLL。公开构建不含个人谱面。
+- **便携版** · 从 [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases/latest) 下载 Windows x64 ZIP，解压后双击 **Mytabs-lazer.exe**。请保留资源目录及 DLL。公开构建不含个人谱面。
 - **源码构建** · 在 Windows x64 上安装 Node.js 24.19.0 和 Deno 2.9.7 后，用 PowerShell 执行 `./scripts/build.ps1`。详见[安装包说明](installer/README.md)。
 
 退出软件后备份 `%APPDATA%\Mytabs-lazer\data`。首次启动时可复制旧版曲库，原目录保留。部分设置与音频对齐可能需要重新配置。
