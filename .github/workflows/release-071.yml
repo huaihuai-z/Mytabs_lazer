@@ -1,4 +1,4 @@
-name: Package Mytabs Lazer setup for v0.71.0
+name: Update v0.71.0 release notes
 on:
   push:
     branches: ['release/v0.71.0']
@@ -6,47 +6,19 @@ permissions:
   contents: write
 concurrency: release-0.71.0
 jobs:
-  installer:
+  update:
     if: github.repository == 'huaihuai-z/Mytabs_lazer'
-    runs-on: windows-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: huaihuai-z/Mytabs_lazer
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Verify the published ZIP
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $zip='Mytabs-lazer-0.71.0-win-x64.zip'
-          gh release download v0.71.0 --pattern $zip
-          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne 'b7fd7924a4eb25d5c288280913dbf24310db7114c8b5720cf1522eae0ff78635') { throw 'ZIP verification failed' }
-          tar.exe -xf $zip
-          if ($LASTEXITCODE) {throw 'Extraction failed'}
-          if (Test-Path 'Mytabs-lazer-0.71.0-win-x64/resources/collection') { throw 'Unexpected bundled library' }
-      - name: Build and verify the installer and launch the extracted app
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          ./installer/build.ps1 -AppDirectory Mytabs-lazer-0.71.0-win-x64 -OutputDirectory setup
-          $p=Start-Process -FilePath 'setup/Mytabs Lazer.exe' -ArgumentList @('--verify', 'installed') -Wait -PassThru -WindowStyle Hidden
-          if($p.ExitCode -ne 0) { throw 'Installer verification failed' }
-          if(!(Test-Path 'installed/Mytabs.ico')) { throw 'Missing icon' }
-          if((Get-FileHash 'installed/Mytabs Lazer.exe').Hash -ne (Get-FileHash 'Mytabs-lazer-0.71.0-win-x64/Mytabs-lazer.exe').Hash) {throw 'Unexpected app hash'}
-          node tests/desktop.mjs 'installed/Mytabs Lazer.exe'
-          if($LASTEXITCODE){throw 'App launch failed'}
-          Rename-Item -LiteralPath 'setup/Mytabs Lazer.exe' -NewName 'Mytabs.Lazer.exe'
-          $hash=(Get-FileHash 'setup/Mytabs.Lazer.exe').Hash.ToLower()
-          "$hash  Mytabs.Lazer.exe" | Set-Content 'setup/Mytabs.Lazer.exe.sha256' -Encoding ascii
-          Write-Output "Installer SHA256 $hash"
-      - name: Attach setup alongside the portable build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+      - name: Update bilingual documentation
         run: |
           set -euo pipefail
+          test "$(gh release view v0.71.0 --json isDraft --jq .isDraft)" = false
+          test "$(gh release view v0.71.0 --json assets --jq '.assets | length')" = 4
           cat > notes.md <<'NOTES'
           ## Windows x64
           
@@ -59,6 +31,7 @@ jobs:
           
           - Write and audition guitar parts on the full score. Add arpeggios, strums, hammer-ons, pull-offs and slides.
           - Practise in LiveGP with section jumps, loops, a live fretboard, next-chord diagrams and drum highlights.
+          - Built-in tuner for 4–5 string basses and 6–8 string guitars. Use a microphone or audio interface, select special or custom tunings, and check pitch in cents. [Tuner guide](https://github.com/huaihuai-z/Mytabs_lazer#tune-your-instrument).
           - Fixed rests covering fret numbers, missed drum hits and repeated triggers on tied notes.
           
           [Watch the Soothsayer demos](https://github.com/huaihuai-z/Mytabs_lazer/tree/v0.71.0#follow-the-solo-in-the-full-score) · [Changelog](https://github.com/huaihuai-z/Mytabs_lazer/blob/v0.71.0/CHANGELOG.md)
@@ -74,12 +47,10 @@ jobs:
           
           - 弹唱工作台支持整谱编辑和试听，可快速添加分解和弦、扫弦、击弦、勾弦和滑音。
           - LiveGP 滚动练习支持章节跳转、循环、实时指板、下一和弦图与鼓组高亮。
+          - 内置调音器支持 4/5 弦贝斯和 6/7/8 弦吉他，可通过麦克风或声卡收音，支持特殊调弦、自定义预设、自动识弦及音分显示。[调音器介绍](https://github.com/huaihuai-z/Mytabs_lazer#tune-your-instrument)。
           - 修复休止符遮挡品号、鼓组漏亮和延音重复触发。
           
           [查看《Soothsayer》演示](https://github.com/huaihuai-z/Mytabs_lazer/tree/v0.71.0#follow-the-solo-in-the-full-score) · [更新日志](https://github.com/huaihuai-z/Mytabs_lazer/blob/v0.71.0/CHANGELOG.md)
           NOTES
-          gh release upload v0.71.0 'setup/Mytabs.Lazer.exe#Mytabs Lazer.exe' setup/Mytabs.Lazer.exe.sha256
-          published=$(gh release view v0.71.0 --json assets --jq '.assets[] | select(.name=="Mytabs.Lazer.exe") | .digest')
-          test "$published" = "sha256:$(sha256sum setup/Mytabs.Lazer.exe | cut -d ' ' -f1)"
           gh release edit v0.71.0 --notes-file notes.md
-          gh release view v0.71.0 --json url,assets,isDraft,isPrerelease
+          gh release view v0.71.0 --json body,url,assets
