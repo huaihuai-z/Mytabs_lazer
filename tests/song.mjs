@@ -50,3 +50,31 @@ const actual=Array(6).fill(-1);
 for(const n of score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes)actual[n.string-1]=n.fret;
 assert.deepEqual(actual,frets);
 console.log("PASS chord search, slash bass, SVG escaping, higher positions and saved fingering");
+
+for(const meter of [3,4]){
+    const phrase="2:1h3,2:3p1,3:2s4,D,U,-,=,_";
+    const song={title:"节奏",artist:"",bpm:100,meter,capo:2,pulse:false,text:"[C|"+phrase+"]歌词[Dm|wave][F|strum][G|arp][C|folk][Em|quiet]"};
+    const score=at.importer.ScoreLoader.loadScoreFromBytes(exportSong(at,song),new at.Settings());
+    assert.deepEqual(readSong(score),song);
+    assert.equal(transpose(song.text,2).split("]")[0],"[D|"+phrase);
+    const bars=score.tracks[0].staves[0].bars;
+    for(const bar of bars)assert.equal(bar.voices[0].beats.reduce((total,b)=>total+b.playbackDuration,0),960*meter);
+    const beats=bars[0].voices[0].beats;
+    assert.equal(beats[0].notes[0].hammerPullDestination.fret,3);
+    assert.equal(beats[2].notes[0].hammerPullDestination.fret,1);
+    assert.equal(beats[4].notes[0].slideTarget.fret,4);
+    assert.equal(beats[6].brushType,at.model.BrushType.BrushDown);
+    assert.equal(beats[7].brushType,at.model.BrushType.BrushUp);
+    assert.throws(()=>exportSong(at,{...song,text:"[C|2:5h1]"}),/击弦/);
+}
+console.log("PASS phrase timing, techniques, source and GP round trip");
+
+for(let span=1;span<=8;span++){
+    const cells=["D",...Array(span-1).fill("_"),...Array(8-span).fill("-")];
+    const bytes=exportSong(at,{title:"时值",artist:"",bpm:85,meter:4,capo:0,text:"[Am|"+cells.join(",")+"]"});
+    const bar=at.importer.ScoreLoader.loadScoreFromBytes(bytes,new at.Settings()).tracks[0].staves[0].bars[0];
+    const beats=bar.voices[0].beats;
+    assert.equal(beats.reduce((n,b)=>n+b.playbackDuration,0),3840);
+    assert.equal(beats.filter(b=>b.notes.length).reduce((n,b)=>n+b.playbackDuration,0),480*span);
+}
+console.log("PASS all eight sustain lengths");

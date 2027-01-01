@@ -1,3 +1,4 @@
+import {phraseTex} from "./phrases.mjs";
 import {ChordFinder, parseChord, transpose as shiftSymbol, STANDARD_TUNING} from "../components/guitar-chord.mjs";
 ﻿// ASCII chord symbols are editable. Only generated numeric tokens reach alphaTex.
 const roots="C C# D Eb E F F# G Ab A Bb B".split(" ");
@@ -66,22 +67,25 @@ export function chord(symbol,shift=0,shapes={}){
     }catch{return null}
 }
 export function transpose(text,delta){
-    return text.replace(/\[([^\]\n]+)\]/g,(tag,s)=>{try{return "["+shiftSymbol(s,delta)+"]"}catch{return tag}});
+    return text.replace(/\[([^\]\n]+)\]/g,(tag,s)=>{try{return "["+[shiftSymbol(s.split("|")[0],delta),...s.split("|").slice(1)].join("|")+"]"}catch{return tag}});
 }
 export function parse(text,shapes={}){
     const lines=[],bars=[],unknown=new Set();
-    let section="";
+    let section="",offset=0;
     for(const line of text.split(/\r?\n/)){
+        const base=offset;offset+=line.length+1;
         const header=/^\s*【(.+?)】\s*$/.exec(line);
         if(header){section=header[1];lines.push({section});continue}
-        const parts=[];
+        const parts=[];let pos=0;
         const tokens=line.split(/\[([^\]\n]+)\]/);
-        if(tokens[0]?.trim() || tokens.length===1)parts.push({name:"",words:tokens[0]});
+        if(tokens[0]?.trim() || tokens.length===1)parts.push({name:"",words:tokens[0],at:base,tag:""});
         for(let i=1;i<tokens.length;i+=2){
-            const name=tokens[i],words=tokens[i+1];
+            const [name,...suffix]=tokens[i].split("|"),words=tokens[i+1];
+            const tag="["+tokens[i]+"]";
             const shape=chord(name,0,shapes);
             if(!shape)unknown.add(name);
-            parts.push({name,words,shape});
+            const at=line.indexOf(tag,pos);pos=at+tag.length;
+            parts.push({name,words,shape,phrase:suffix.join("|"),tag,at:base+at});
         }
         lines.push({parts});
         for(const part of parts){
@@ -106,13 +110,7 @@ export function exportSong(at,song){
     if(bars.length>1200||song.text.length>40000)throw Error("单份弹唱谱最多 1200 小节、40000 字符");
     if(![3,4].includes(song.meter)||!Number.isInteger(song.bpm)||song.bpm<40||song.bpm>240||
         !Number.isInteger(song.capo)||song.capo<0||song.capo>12)throw Error("请检查拍号、速度和变调夹品位");
-    const duration=song.meter===3?".2{d}":".1";
-    const tex=bars.map(({shape})=>{
-        const notes=shape?.frets.flatMap((f,i)=>f<0?[]:[f+"."+(6-i)]);
-        if(!notes)return "r"+duration;
-        const hit="("+notes.join(" ")+")";
-        return song.pulse?Array(song.meter).fill(hit+".4").join(" "):hit+duration;
-    }).join(" | ");
+    const tex=bars.map((bar,i)=>{try{return phraseTex(bar,song.meter,song.pulse)}catch(e){throw Error("第 "+(i+1)+" 小节 · "+e.message)}}).join(" | ");
     const score=at.importer.ScoreLoader.loadAlphaTex("\\tempo "+song.bpm+" \\ts "+song.meter+" 4 "+tex,new at.Settings());
     score.title=song.title.trim();score.artist=song.artist.trim();
     const shapes=Object.fromEntries(bars.filter(b=>b.shape&&song.shapes?.[b.name]).map(b=>[b.name,b.shape.frets]));

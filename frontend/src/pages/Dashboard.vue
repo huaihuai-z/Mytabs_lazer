@@ -82,7 +82,7 @@ export default defineComponent({
 <template>
     <div :class='{ "fixed-navbar": fixedNavbar && !fullscreen, "is-fullscreen": fullscreen, "osu-ui": true }'>
         <ScoreEntry />
-        <PulseHeader v-if="!fullscreen" back @back="goBack" />
+        <PulseHeader class="scale-header" v-if="!fullscreen" back @back="goBack" />
         <output v-if="prefs.showFps" class="pulse-fps">{{ fps || '…' }} FPS</output>
         <section v-if="blocked" class="session-warning" role="alert">
             无法确认登录状态，请检查本地服务。
@@ -97,7 +97,7 @@ export default defineComponent({
     </div>
 </template>
 <style scoped>
-.fixed-navbar {padding-top:40px}
+.fixed-navbar {padding-top:calc(40px * var(--pulse-zoom,1))}
 .fixed-navbar .pulse-header {position:fixed;inset:0 0 auto;z-index:1000}
 .is-fullscreen {min-height:100vh;background:#30373b}
 .pulse-fps {position:fixed;bottom:6px;right:7px;pointer-events:none;z-index:2000;padding:3px 6px;border-radius:4px;color:#a4ffd9;background:#14101cba;font:bold 12px monospace}
