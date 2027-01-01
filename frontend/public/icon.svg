@@ -1,32 +1,13 @@
-<svg width="512" height="512" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-        <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color: #6b71f2; stop-opacity: 1" />
-            <stop offset="100%" style="stop-color: #3b3bb1; stop-opacity: 1" />
-        </linearGradient>
-    </defs>
-
-    <rect width="512" height="512" fill="url(#bgGradient)" />
-
-    <text
-        x="50%"
-        y="225"
-        text-anchor="middle"
-        fill="white"
-        font-family="Segoe UI"
-        font-weight="700"
-        font-size="100"
-        style="letter-spacing: -2px"
-    >It's</text>
-
-    <text
-        x="50%"
-        y="340"
-        text-anchor="middle"
-        fill="white"
-        font-family="Segoe UI"
-        font-weight="700"
-        font-size="100"
-        style="letter-spacing: -3px"
-    >MyTabs</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="rim" x2=".55" y2="1"><stop stop-color="#f8f7ff"/><stop offset=".72" stop-color="#b8b0ff"/><stop offset="1" stop-color="#8176ed"/></linearGradient>
+ <radialGradient id="face" cx=".28" cy=".08" r="1"><stop stop-color="#ac9aff"/><stop offset=".4" stop-color="#7768ee"/><stop offset="1" stop-color="#4236ab"/></radialGradient>
+ <pattern id="grain" width="210" height="364" patternUnits="userSpaceOnUse"><path d="M0 0L210 364 M-105 182L0 364 M210 0L0 364 M315 182L210 364" stroke="white" stroke-opacity=".105" stroke-width="3"/></pattern>
+</defs>
+<circle cx="256" cy="256" r="251" fill="url(#rim)"/>
+<circle cx="256" cy="256" r="235" fill="url(#face)"/>
+<circle cx="256" cy="256" r="235" fill="url(#grain)"/>
+<g text-anchor="middle" font-family="Century Gothic,Trebuchet MS,sans-serif" font-size="114" font-weight="700" letter-spacing="-5">
+<text x="253" y="294" fill="#312584" opacity=".42">MyTabs</text>
+<text x="253" y="288" fill="white">MyTabs</text>
+</g></svg>

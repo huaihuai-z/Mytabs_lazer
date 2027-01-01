@@ -32,10 +32,11 @@ Invoke-Checked node @('tests/library.mjs')
 Invoke-Checked node @('tests/chord.mjs')
 Invoke-Checked node @('tests/cursor.mjs')
 Invoke-Checked node @('tests/song.mjs')
+Invoke-Checked node @('tests/tab-rests.mjs')
 Invoke-Checked node @('tests/tuner.mjs')
 Invoke-Checked node @('tests/livegp.mjs')
 Push-Location livegp
-try { Invoke-Checked node @('--test','tests/preview.mjs','tests/performance.mjs','tests/duration.mjs') } finally { Pop-Location }
+try { Invoke-Checked node @('--test','tests/preview.mjs','tests/performance.mjs','tests/navigation.mjs','tests/duration.mjs') } finally { Pop-Location }
 Invoke-Checked node @('tests/synth.mjs')
 Invoke-Checked node @('tests/smoke.mjs')
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
@@ -43,6 +44,7 @@ Copy-Item "$ElectronDist/*" -Destination $dest -Recurse
 Rename-Item -LiteralPath "$dest/electron.exe" -NewName 'Mytabs-lazer.exe'
 New-Item -ItemType Directory -Path "$dest/resources/backend" -Force | Out-Null
 New-Item -ItemType Directory -Path "$dest/resources/app" -Force | Out-Null
+Copy-Item frontend/public/favicon.ico "$dest/resources/app/Mytabs.ico"
 Copy-Item desktop/main.js,desktop/library.js,desktop/preload.js,desktop/package.json -Destination "$dest/resources/app"
 $server="$dest/resources/backend/mytabs-server.exe"
 Invoke-Checked deno @('compile','--frozen','-A','--include','deno.jsonc','--include','dist','--include','extra','--include','backend','--output',$server,'backend/main.ts')

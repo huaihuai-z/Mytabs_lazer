@@ -101,20 +101,28 @@ async function firstLibrary() {
     if (process.env.MYTABS_SMOKE === "1" || fs.existsSync(target)) return true;
     const library = require("./library.js");
     const dirs = library.sources(app.getPath("appData"));
-    if (!dirs.length) return true;
+    const sample = path.join(process.resourcesPath, "collection");
+    const bundled = fs.existsSync(sample);
+    if (!dirs.length) {
+        if (bundled) await library.merge([sample],target);
+        return true;
+    }
     const {response} = await dialog.showMessageBox({
         title:"Mytabs-lazer", type:"question", message:"发现旧版 MyTabs 曲库",
         detail:"请先关闭旧版。合并会复制谱面、同目录音频和评分到独立曲库，原库保持不变。请预留足够的磁盘空间。浏览器设置和录音对齐缓存不会迁移。\n\n"+dirs.join("\n"),
-        buttons:["合并副本","从空库开始","退出"], defaultId:0, cancelId:2,
+        buttons:["合并副本",bundled?"仅使用内置曲库":"从空库开始","退出"], defaultId:0, cancelId:2,
     });
-    if (response !== 0) return response === 1;
+    if (response !== 0) {
+        if (response === 1 && bundled) await library.merge([sample],target);
+        return response === 1;
+    }
     const progress = new BrowserWindow({width:440,height:155,resizable:false,closable:false,
         autoHideMenuBar:true,title:"Mytabs-lazer",backgroundColor:"#201b31",
         webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
     try {
         await progress.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
             '<body style="font:16px system-ui;color:#ece4ff;text-align:center;padding:24px">正在合并谱面副本，请稍候…<br><progress style="width:80%;accent-color:#ab8bff;margin-top:12px"></progress></body>'));
-        const result = await library.merge(dirs,target,n => {
+        const result = await library.merge(bundled ? [...dirs,sample] : dirs,target,n => {
             if (n % 10 === 0) progress.setTitle("Mytabs-lazer · 已复制 " + n + " 份");
         });
         await dialog.showMessageBox(progress,{message:"已合并 "+result.count+" 份谱面，跳过 "+result.duplicates+" 份重复副本。"});
@@ -187,6 +195,7 @@ app.whenReady().then(async () => {
     }
 
     const win = new BrowserWindow({
+        icon: path.join(process.resourcesPath,"app","Mytabs.ico"),
         width: 1440,
         height: 900,
         minWidth: 900,
