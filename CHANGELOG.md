@@ -1,6 +1,22 @@
-# Changelog
+# Changelog · 更新日志
+
+## 0.71.0
+
+- Write and audition guitar parts on the full score. Jump to a section or loop it in scrolling view.
+- Simplify Windows setup and unify the app icon and navigation.
+- Fix overlapping TAB rests, missing drum highlights and duplicate hits on tied notes.
+
+### 中文
+
+- 整谱编辑支持试听、分解和弦和击勾滑弦。滚动视图支持章节跳转和循环。
+- 精简安装向导，统一图标和顶栏。
+- 修复休止符遮挡品号、鼓组漏亮和延音重复触发。
 
 ## 0.70.0 — 2027-01-01
+
+- Add LiveGP scrolling practice, upcoming chord diagrams and a guitar accompaniment editor.
+
+### 中文
 
 - 在谱面页点击「滚动浏览」进入 LiveGP。可切换声部、查看实时指板、设置 A–B 循环、调整速度或对齐本地音频。点「全览」保留位置，返回曲库时定位到刚才的谱面。
 - 吉他与贝斯指板右侧预告下一个不同的和弦。图中从左到右为低音弦到高音弦，○ 表示空弦，× 表示不弹，左侧数字是起始品。到最后一个和弦时保留当前图。

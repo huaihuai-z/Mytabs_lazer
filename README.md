@@ -1,85 +1,69 @@
-# Mytabs-lazer
+# Mytabs Lazer
 
-Windows x64 桌面吉他谱播放器，基于 [It's MyTabs](https://github.com/louislam/its-mytabs) 1.7.0 开发的独立分支。
+Read Guitar Pro tabs, write guitar parts and practise tricky passages on Windows x64. Your scores, drafts and practice settings stay on your computer.
 
-**0.70.0 候选版 · 简体中文 · 本地曲库**。目前提供源码，尚未发布签名安装包。请仅导入你有权使用的谱面和音频。
+[中文介绍](#中文介绍) · [Windows builds](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [What's new in 0.71.0](CHANGELOG.md)
 
-[0.70.0 更新说明](docs/RELEASE-v0.70.0.md) · [Windows 构建](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [历史版本](https://github.com/huaihuai-z/Mytabs_lazer/releases)
+## Follow the solo in the full score
 
-## 跟着指针练习
+![Soothsayer in full score view](docs/media/fast.webp)
 
-![六线谱内播放，细线标记当前拍点](docs/media/play.webp)
+<sub>Soothsayer · Follow the playhead through the sextuplets in bar 160. Use Ctrl + mouse wheel to zoom.<br>《Soothsayer》第 160 小节的六连音速弹。按住 Ctrl 滚动鼠标滚轮，放大查看指针落点。</sub>
 
-[![紫韵主题完整谱面、声部控制与播放面板](docs/media/score.png)](docs/media/score.png)
+## Practise the intro in LiveGP
 
-## 从曲库到练习
+![Soothsayer opening arpeggios in horizontal view](docs/media/intro.webp)
 
-| 切换曲目和难度主题 | 导入后微调星级 |
+<sub>Soothsayer · Watch the opening arpeggios on the fretboard and preview the next chord on the right.<br>《Soothsayer》前奏分解和弦。横向跟谱时，指板实时显示落指位置，右下角预告下一和弦。</sub>
+
+Switch between the full score and LiveGP scrolling view without losing your place. Open the [section navigator](docs/media/sections.webp) to jump to a passage, loop it or add a marker. Slow down playback, align local audio or select a drum part to see individual hits light up.
+
+## From chords to a playable draft
+
+[![Editing and playing a guitar part](docs/media/studio.webp)](docs/media/studio.webp)
+
+<sub>Start with four chords, add a picking pattern and write a hammer-on, pull-off and slide. Listen before saving.<br>从四个和弦开始，加入分解伴奏、击弦、勾弦和滑音，保存前就能试听。</sub>
+
+Select a note on the full score to edit its bar. Each grid cell spans half a beat. Press **Space** to play or pause, or **Delete** to clear a cell. The draft and saved score use the same synthesizer. Editing during playback briefly reloads the score.
+
+## Organise your library
+
+| [![Browsing tabs](docs/media/browse.webp)](docs/media/collection.png) | [![Adjusting difficulty](docs/media/rating.webp)](docs/media/import.png) |
 | --- | --- |
-| [![选曲](docs/media/browse.webp)](docs/media/browse.webp) | [![调整难度](docs/media/rating.webp)](docs/media/rating.webp) |
-| [查看曲库大图](docs/media/collection.png) | [查看完整导入页](docs/media/import.png) |
+| <sub>Browse by artist and difficulty.<br>按艺人和难度浏览曲库。</sub> | <sub>Compare reference songs and adjust the rating by 0.25★.<br>对照参考曲目，以 0.25★ 为单位微调难度。</sub> |
 
-谱面实录使用指法练习《Violet Study》，曲库画面使用示例数据。点击可放大。演示素材不随包安装。
+The tuner supports 4–5 string basses and 6–8 string guitars, including custom tunings.
 
-## 滚动演奏
+<sub>Playback demos · Buckethead’s <em>Soothsayer</em>, tab credited to BEADHANGERONE. Editor demo · <em>Violet Study</em>.<br>播放演示选自 Buckethead《Soothsayer》，原谱署名 BEADHANGERONE。创作演示使用《Violet Study》。</sub>
 
-吉他和贝斯的下一和弦图显示在指板右侧，支持 4–8 弦、变调夹与循环练习。
+## Install or build
 
-完整滚动播放器采用 LiveGP 1.1.0（db47d4135a3580c72a905a7f9f3cb0f68eae38bd）源码与原版制谱、合成、三维鼓组、指板、练习和音频对齐功能。Mytabs 加入和弦预告、曲库入口、位置恢复、桌面构建及紫色外观。设置中的滚动浏览直接使用完整 LiveGP。谱面头部可在全览与滚动浏览之间切换，保留音轨和播放位置；返回曲库重新定位至当前谱面。
+- **Installer** · Open **Mytabs Lazer.exe**, choose the folder and tick the desktop shortcut if you want one. The local demo edition includes Buckethead’s *Soothsayer* on first launch. Existing libraries are left intact.
+- **Portable build** · Download a verified Windows artifact, extract both the artifact and its inner ZIP, then start **Mytabs-lazer.exe**. Keep the resources and DLLs together. Public builds contain no personal scores. GitHub’s source ZIP requires a build.
+- **From source** · On Windows x64 with PowerShell, Node.js 24.19.0 and Deno 2.9.7, run `./scripts/build.ps1`. See [installer packaging](installer/README.md). The app UI is primarily Simplified Chinese.
 
-开发构建先运行 Mytabs 的前端构建，再执行 `scripts/build-livegp.ps1`。更新现有本地桌面包可运行 `scripts/update-local-livegp.ps1`（需要 Node、Deno 和 npm 依赖）。
+Close the app before backing up `%APPDATA%\Mytabs-lazer\data`. Older MyTabs libraries can be copied during first launch. Imported settings and audio alignment may need to be set again.
 
-[LiveGP](https://github.com/bpbdq/LiveGP) © 2026 bpbd · [作者哔哩哔哩空间](https://space.bilibili.com/5928152)。许可及修改说明见 licenses/LiveGP.txt 和 THIRD_PARTY_NOTICES.md。
+## 中文介绍
 
-## 空弦调音
+Mytabs Lazer 是 Windows x64 桌面吉他谱工具。可以在整张谱上写弹唱伴奏，跟随指板练习，或将本地音频与谱面同步。界面以简体中文为主，谱面和草稿保存在本机。
 
-在选谱页或演奏页打开「调音器」。支持 4、5 弦贝斯及 6、7、8 弦吉他。演奏页优先读取当前分谱的空弦音，使用变调夹时请先取下。可选标准、降调、Drop 等方案，或逐弦按半音调整后保存为本地预设。A4 可设为 420–460 Hz。
+### 写谱与练习
 
-点击「开始收音」，在录音输入里选择 Windows 识别的声卡或内置麦克风。设备名可能在首次收音后才显示。声卡可自动选取信号最强的声道，也可手选。每次只拨一根空弦，大幅改调时先点选目标弦锁定。关闭调音器即释放录音设备。若无信号，请检查 Windows 桌面应用麦克风权限、输入增益和声道。仅提供 ASIO 的输入需要先由驱动暴露为系统录音设备。
+- **弹唱工作台** · 点击六线谱上的音符定位小节，选择分解或扫弦伴奏，再逐格加入击弦、勾弦和滑音。每格半拍，空格播放或暂停，Delete 清空选中格。草稿与正式播放使用同一合成器，编辑后会短暂重新制谱。
+- **滚动练习** · 全览下按住 Ctrl 滚动滚轮缩放。切换至 LiveGP 时保留位置。点击「章节」跳转或循环段落。原谱没有标记时，可输入起始小节手动添加。指板右侧预告下一和弦，切到鼓轨可查看击打高亮。
+- **调弦与曲库** · 支持 4、5 弦贝斯和 6、7、8 弦吉他，可自定义调弦。导入时参考同档曲目微调难度，或恢复自动评分。
 
-## 下载与启动
+### 安装与数据
 
-普通用户请在发布页选择 **Mytabs-lazer-0.70.0-win-x64.zip**（发布后可用）。GitHub 的 Source code 压缩包仅含源码。将 Windows 包完整解压到可写目录，保留 resources、locales 和 DLL 文件，双击 Mytabs-lazer.exe。无需安装开发工具。首次启动可选「合并副本」或「从空库开始」。未检测到旧库时直接进入空库。
+- **安装包** · 打开 **Mytabs Lazer.exe**，选择位置并按需勾选桌面快捷方式。本地演示版首次建库时带有 Buckethead 的《Soothsayer》，不会覆盖现有曲库。
+- **便携版** · 在上方 Windows builds 中下载通过测试的构建产物，解压外层和内层 ZIP，双击 **Mytabs-lazer.exe**。请保留资源目录及 DLL。公开构建不含个人谱面。
+- **源码构建** · 在 Windows x64 上安装 Node.js 24.19.0 和 Deno 2.9.7 后，用 PowerShell 执行 `./scripts/build.ps1`。详见[安装包说明](installer/README.md)。
 
-## 使用
+退出软件后备份 `%APPDATA%\Mytabs-lazer\data`。首次启动时可复制旧版曲库，原目录保留。部分设置与音频对齐可能需要重新配置。
 
-1. 启动 Mytabs-lazer.exe，在空曲库中选择「导入第一份谱面」，或新建吉他、贝斯空白谱。
-2. 选择一个分谱查看。播放时其他声部仍参与混音。使用 Ctrl + 滚轮或底栏预设缩放。
-3. 在合成器中选择「自然」体验滑音、击勾弦和连音渐弱。「谱面」保留原谱的重新拨弦，「原生」使用 alphaTab 默认行为。
-4. 在导入卡或谱面详情中查看同档参考曲、以 0.25★ 调整难度，或恢复自动评分。修改后保存。
-5. 打开「滚动演奏」使用实时指板、混音和音频对齐。按 A、B 设置循环起止小节，按 L 清除。
-6. 在滚动页点击和弦名称查看和弦详情。右下角自动预告下一和弦。没有原谱标注时按最低音和音程推断和弦，分解和弦不会自动补全。
+## Credits · 致谢
 
-## 弹唱创作
+Based on [It's MyTabs](https://github.com/louislam/its-mytabs) by Louis Lam. Scrolling view uses [LiveGP](https://github.com/bpbdq/LiveGP) © 2026 bpbd ([author / 作者](https://space.bilibili.com/5928152)). Score rendering and synthesis use [alphaTab](https://github.com/CoderLine/alphaTab). See the separate [LiveGP terms](licenses/LiveGP.txt) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-从顶部「创作谱面」打开弹唱工作台。写下歌词，将光标放到换和弦的字前，点击和弦按钮。使用【主歌】等独立行标记段落，也可直接输入 [C] 等和弦标记。和弦下方的六个数字按低音弦到高音弦排列，× 表示不弹。升降半音调整指法和和弦名，变调夹只改变实际音高。
-
-每个和弦占一小节，可以选择每拍或每小节弹奏一次。没有和弦标记的行首文字占一小节休止。未保存的作品保留一份本地草稿。点击「存入曲库并打开」生成 GP 谱，播放页的「编辑弹唱谱」可重新打开源稿。外部软件改写 GP 后，内嵌源稿与音符可能不一致，请先保留副本。吉他和贝斯空白谱位于工作台下方。
-
-### 和弦助手
-
-在工作台点击「和弦助手」，或点击预览区的已用和弦。输入和弦名，可按最高品、横按和发声弦数筛选六弦标准调弦的指法。SVG 图从左到右为低音到高音，顶部空圈表示空弦，叉号表示不弹。底部实音包含变调夹的影响。横按和用指数是估算值。选择「仅更换指法」后，同名和弦会一起调整，存入曲库后可以继续修改。
-
-「编排进行」支持按大调级数插入和弦，插入前可更换调性。点击「复制弹唱谱」可复制带方括号和弦标记的文本，指法选择只保存在本地作品及 GP 文件中。
-
-## 从源码构建
-
-使用 Windows x64、PowerShell、Node.js 24.19.0（含 npm）及 Deno 2.9.7。首次安装需联网，建议在短路径下操作。仓库根目录执行
-
-~~~powershell
-.\scripts\build.ps1
-~~~
-
-脚本安装 Electron 45.2.3，使用锁文件安装前端依赖，构建界面与本地服务，运行测试，然后生成 out/Mytabs-lazer-0.70.0-win-x64.zip 及 SHA-256 校验文件。任一测试失败即停止。再次打包前请移走之前的输出目录。也可用 -ElectronDist 指定同版本、未定制的 Electron Windows x64 发行目录。-SkipInstall 仅供已有前端依赖的环境使用。
-
-## 数据与兼容性
-
-- 默认使用独立的 %APPDATA%\Mytabs-lazer\data 目录。关闭程序后再备份整个 data 目录。选择合并前请关闭旧版并预留磁盘空间。将复制 mytabs 和 MyTabs Pulse 下的有效谱面目录，同内容的普通副本去重，编号冲突时重新编号。旧库保持原样。旧版登录信息、音源路径、界面设置及录音对齐缓存不随谱面复制。
-- 可在用户数据目录的 soundfont.txt 中逐行填入本地 .sf2 绝对路径。默认使用上游自带音色。在线媒体功能需要联网，详情见 [隐私说明](docs/PRIVACY.md)。
-- 公开源码包不包含个人曲库、商业录音、专辑封面、第三方游戏资源、剪贴板抓取器或网站谱面下载器。
-- 已知限制包括部分 GP3 文件解码失败、极大滑音音程回退、稀少高星档预测不稳定。难度只作练习参考。
-- [技术设计](docs/ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md) · [发布检查](docs/RELEASE.md) · [更新记录](CHANGELOG.md)
-
-## 许可
-
-保留上游 [MIT 许可](LICENSE) 和作者署名。第三方代码、字体、音色和参考数据分别见 [第三方声明](THIRD_PARTY_NOTICES.md)。本项目与上游及其他音乐软件开发者无隶属关系。
+[License · 许可](LICENSE) · [Privacy · 隐私](docs/PRIVACY.md) · [Contributing · 贡献](CONTRIBUTING.md) · [Security · 安全](SECURITY.md) · [Changelog · 更新日志](CHANGELOG.md)
