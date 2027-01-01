@@ -1,0 +1,63 @@
+name: Publish Mytabs Lazer 0.71.0
+on:
+  push:
+    branches: ['release/v0.71.0']
+permissions:
+  actions: read
+  contents: write
+concurrency: release-0.71.0
+jobs:
+  publish:
+    if: github.repository == 'huaihuai-z/Mytabs_lazer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: huaihuai-z/Mytabs_lazer
+      TARGET: 5d092d83f3b25a659298a7759393222345856c27
+    steps:
+      - name: Verify the signed-in repository and build
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/53122967914 --jq '.head_sha + "/" + .conclusion')" = "$TARGET/success"
+          gh api repos/$GH_REPO/actions/artifacts/18395550374/zip > build.zip
+          echo '7436682a377c0ebf59b121403a1e34345cddd7b54c5de22f93f0589b86f376e3  build.zip' | sha256sum -c -
+          unzip -q build.zip
+          file=Mytabs-lazer-0.71.0-win-x64.zip
+          sha256sum -c "$file.sha256"
+          unzip -tq "$file"
+          unzip -Z1 "$file" | grep -Fx 'Mytabs-lazer-0.71.0-win-x64/Mytabs-lazer.exe'
+          if unzip -Z1 "$file" | grep -E '/resources/collection/|\.[gG][pP][345]$'; then exit 1; fi
+      - name: Publish the verified portable ZIP and checksum
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## Windows x64
+          
+          Download **Mytabs-lazer-0.71.0-win-x64.zip** below, extract the entire folder and run **Mytabs-lazer.exe**. Keep the resources and DLLs together. This portable build starts with an empty library on a new profile. Import your own Guitar Pro tabs to begin.
+          
+          ### What's new
+          
+          - Write and audition guitar parts on the full score. Add arpeggios, strums, hammer-ons, pull-offs and slides.
+          - Practise in LiveGP with section jumps, loops, a live fretboard, next-chord diagrams and drum highlights.
+          - Fixed rests covering fret numbers, missed drum hits and repeated triggers on tied notes.
+          
+          [Watch the Soothsayer demos](https://github.com/huaihuai-z/Mytabs_lazer/tree/v0.71.0#follow-the-solo-in-the-full-score) · [Changelog](https://github.com/huaihuai-z/Mytabs_lazer/blob/v0.71.0/CHANGELOG.md)
+          
+          ## 中文说明
+          
+          下载下方 **Mytabs-lazer-0.71.0-win-x64.zip**，完整解压后运行 **Mytabs-lazer.exe**。请保留资源目录和 DLL 文件。公开便携版首次建库时为空，可直接导入自己的 Guitar Pro 谱面。
+          
+          ### 更新内容
+          
+          - 弹唱工作台支持整谱编辑和试听，可快速添加分解和弦、扫弦、击弦、勾弦和滑音。
+          - LiveGP 滚动练习支持章节跳转、循环、实时指板、下一和弦图与鼓组高亮。
+          - 修复休止符遮挡品号、鼓组漏亮和延音重复触发。
+          
+          [查看《Soothsayer》演示](https://github.com/huaihuai-z/Mytabs_lazer/tree/v0.71.0#follow-the-solo-in-the-full-score) · [更新日志](https://github.com/huaihuai-z/Mytabs_lazer/blob/v0.71.0/CHANGELOG.md)
+          NOTES
+          file=Mytabs-lazer-0.71.0-win-x64.zip
+          gh release create v0.71.0 --draft --target "$TARGET" --title 'Mytabs Lazer v0.71.0 · Windows x64' --notes-file notes.md "$file" "$file.sha256"
+          test "$(gh release view v0.71.0 --json assets --jq '.assets | length')" = 2
+          gh release edit v0.71.0 --draft=false --latest --target "$TARGET"
+          gh release view v0.71.0 --json url,assets,isDraft,isPrerelease
