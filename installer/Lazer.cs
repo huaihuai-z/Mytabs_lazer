@@ -258,8 +258,8 @@ class Wizard:Form {
      show(95,"正在检查曲库与应用文件");
      if(!File.Exists(Path.Combine(stage,Exe))||!File.Exists(Path.Combine(stage,@"resources\backend\mytabs-server.exe")))throw new InvalidDataException("缺少应用程序文件。");
      string collection=Path.Combine(stage,@"resources\collection");
-     var scores=Directory.GetDirectories(collection);
-     if(scores.Length==0)throw new InvalidDataException("曲库文件不完整。");
+     var scores=Directory.Exists(collection)?Directory.GetDirectories(collection):new string[0];
+     if(Directory.Exists(collection)&&scores.Length==0)throw new InvalidDataException("曲库文件不完整。");
      foreach(string p in scores){
       if(!File.Exists(Path.Combine(p,"config.json"))||!Directory.GetFiles(p,"tab.gp*").Any())throw new InvalidDataException("曲库文件不完整。");
      }
