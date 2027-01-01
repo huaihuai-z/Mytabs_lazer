@@ -111,6 +111,32 @@ test("Automatic 8va and 8vb bridge rests until a complete silent measure in that
   }
 });
 
+test("Written 8va and 8vb join over unmarked rests in their own voice, even without TAB", () => {
+  const hit = (ottava=2) => ({ottava, notes:[{liveGPSteps:-9, isVisible:true}]});
+  const rest = (ottava=2) => ({ottava, notes:[], isRest:true});
+  const bar = (...beats) => ({masterBar:{},voices:[{beats:[hit(),hit()]},{beats}]});
+  for (const side of [1,3]) {
+    const bars = [
+      bar(rest(),hit(side),rest()),
+      bar(rest(),hit(side),rest(),hit(side),rest()),
+      bar(rest(),rest()),
+      bar(rest(),hit(side),rest(),hit(),rest(),hit(side)),
+      bar(rest(),hit(4-side),rest(),hit(0),rest(),hit(0),rest(),hit(4),rest(),hit(4)),
+    ];
+    const beats = bars.flatMap(b=>b.voices[1].beats);
+    const written = beats.map(b=>b.ottava);
+    autoOttava({bars},4,3,false);
+    assert.deepEqual(bars.map(b=>b.voices[1].beats.map(bt=>bt.liveGPOttava ?? 0)),
+      [[0,0,side],[side,0,side,0,0],[0,0],[0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0]]);
+    assert.deepEqual(beats.map(b=>b.ottava), written);
+    autoOttava({bars},1,3,false);
+    assert.ok(bars.every(b=>b.voices[0].beats.every(bt=>bt.liveGPOttava===undefined)));
+    autoOttava({bars},0,3,false);
+    assert.ok(beats.every(bt=>bt.liveGPOttava===undefined));
+    assert.deepEqual(beats.map(b=>b.ottava), written);
+  }
+});
+
 test("Octave bridges stop at ordinary notes, direction changes, written marks and repeats", () => {
   const note = (liveGPSteps = -6) => ({ottava:2, notes:[{liveGPSteps,isVisible:true}]});
   const rest = () => ({ottava:2, notes:[], isRest:true});

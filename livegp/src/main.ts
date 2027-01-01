@@ -1,3 +1,4 @@
+import {normalizeKit,chapterList,drumFrame} from "./navigation";
 import { isUtf8GP } from "../../backend/gpEncoding.mjs";
 import {preview} from "./preview";
 import "./style.css";
@@ -141,7 +142,7 @@ for (const event of ["selectstart", "dragstart", "copy"])
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const g = getState("livegp", {
   language: "auto",
-  night: systemDark.matches,
+  night: mytabs ? true : systemDark.matches,
   followTheme: false,
   paper: "暖白",
   useImage: false,
@@ -185,7 +186,7 @@ const g = getState("livegp", {
   volume: 80,
 });
 delete g.keepAwake;
-if(mytabs){g.night=true;g.followTheme=false;g.layout=1;document.body.classList.add("mytabs-shell");}
+if(mytabs)document.body.classList.add("mytabs-shell");
 if (g.followTheme) g.night = systemDark.matches;
 g.language = preference(g.language);
 // A failed optional translation must not block the score or change the
@@ -512,6 +513,7 @@ async function openSong(entry, prepared?, importedBytes?: Uint8Array) {
       await ((globalThis as any).scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
       if (token !== session) return;
     }
+    for (const track of next.tracks) normalizeKit(track);
     const raw = metadata.get(next) ?? [],
       m = analyze(next, raw);
     if (!m.tracks.length || !next.masterBars.length)
@@ -619,7 +621,9 @@ function trackOptions() {
     p.track,
   );
 }
+let lastDrumTick: number | undefined;
 function selectTrack(i, first = false) {
+  lastDrumTick=undefined;
   const hadVoiceFilter = g.listen && p.voice >= 0;
   if (!first) {
     p.trackChosen = true;
@@ -834,8 +838,8 @@ function render(reload = false) {
   $("layout").textContent = msg(g.layout ? "横向" : "纵向");
   api.updateSettings();
   applyVoices(false);
-  if (tr.strings) for (const staff of tr.t.staves)
-    autoOttava(staff, simple || g.view === 3 ? 0 : g.octaveCount, g.octaveLines);
+  if (!tr.drum) for (const staff of tr.t.staves)
+    autoOttava(staff, staff.showStandardNotation ? g.octaveCount : 0, g.octaveLines, tr.strings);
   lastBar = -1;
   oldStamp = "";
   api.renderTracks([tr.t]);
@@ -869,7 +873,7 @@ api.postRenderFinished.on(() => {
 });
 api.midiLoad.on((file) => {
   timeline = api.tickCache.masterBars;
-  performanceMap = visits(timeline, model.sections);
+  performanceMap = visits(timeline, chapterList(model,p.chapters,score.masterBars.length));
   backing.update(timeline);
   model.playChords = projectEvents(model.chords, timeline, true);
   rebuildLyrics();
@@ -1010,6 +1014,8 @@ function toggle() {
 }
 api.playerStateChanged.on((e) => {
   playing = e.state === 1;
+  lastDrumTick=undefined;
+  if(tr?.drum){oldStamp="";refresh(true);}
   if (!playing) {
     backing.stop();
     $("countdown").hidden = true;
@@ -1040,6 +1046,7 @@ api.playerFinished.on(() => {
   );
 });
 function seek(n) {
+  lastDrumTick=undefined;
   tick = Math.max(0, Math.min(total, n));
   // The audio worker acknowledges seeks asynchronously. Do not let an older
   // acknowledgement move the next keyboard jump back to the previous bar.
@@ -1265,8 +1272,10 @@ function refresh(force = false, bpm = 0) {
     future,
     index: end,
   } = stageHidden() ? {notes: [], active: [], future: [], index: -1}
+    : tr.drum ? drumFrame(tr.notes??[],tick,g.follow?p.voice:-1,lastDrumTick,displayTempo*960/240)
     : noteFrame(tr.notes ?? [], tick, numbered() || g.follow ? p.voice : -1,
     tail, numbered() ? melodyNotes : null);
+  lastDrumTick = tr.drum && playing && !stageHidden() ? tick : undefined;
   if (mytabs && !stageHidden()) preview(model,tr,timeline,p,tick,capo(),chordName,asShape(),chordDiagram);
   const candidate = current(model.playChords, tick);
   const chord = candidate?.clear ? null : candidate;
@@ -1417,8 +1426,15 @@ function refresh(force = false, bpm = 0) {
         vp.scrollTop = Math.max(0, rect.y - 12);
       lastBar = mb.order;
     }
-    for (const el of $("segments").children)
-      el.classList.toggle("active", Number(el.dataset.tick) === mb.run?.start);
+    for (const el of $("segments").children){
+      const current = Number(el.dataset.tick) === mb.run?.start;
+      if(current&&!el.classList.contains("active")){
+        const rail=$("segments");
+        if(el.offsetLeft<rail.scrollLeft || el.offsetLeft+el.offsetWidth>rail.scrollLeft+rail.clientWidth)
+          rail.scrollLeft=Math.max(0,el.offsetLeft-rail.clientWidth*.3);
+      }
+      el.classList.toggle("active",current);
+    }
   }
   if (wideBar && !followFrame) followFrame = requestAnimationFrame(followWideCursor);
 }
@@ -1490,7 +1506,8 @@ function drawSections() {
   }
 }
 $("segments").onclick = (e) => {
-  if (e.target.dataset.tick != null) jump(+e.target.dataset.tick);
+  const target=e.target.closest("button[data-tick]");
+  if(target) jump(+target.dataset.tick);
 };
 $("play").onclick = toggle;
 $("prev").onclick = () =>
@@ -2503,9 +2520,17 @@ function openPanel(name) {
       '</section>';
   if (name === "practice") html = practice();
   if (name === "mixer") html = mixer();
-  if (name === "sections")
-    html =
-      performanceMap.runs
+  if (name === "sections") {
+    const currentBar=occurrence(tick).masterBar.index;
+    const chapters=chapterList(model,p.chapters,score.masterBars.length);
+    const current=chapters.find(c=>c.bar===currentBar);
+    html = '<div class="chapterEditor"><label>起始小节<input id="chapterBar" type="number" min="1" max="'+score.masterBars.length+'" value="'+(currentBar+1)+'"></label>'+
+      '<label>章节名称<input id="chapterTitle" maxlength="48" placeholder="例如 Solo、Bridge" value="'+esc(current?.label??"")+'"></label>'+
+      btn("saveChapter","保存标记","primary")+'</div>'+
+      '<div class="chapterTools">'+btn("goBar","跳到小节")+
+      ["Intro","Verse","Chorus","Bridge","Solo","Outro"].map(s=>btn("labelChapter:"+s,s)).join("")+'</div>'+
+      '<p class="chapterHint">'+(chapters.length?"点击章节跳转，或循环练习这一段。":"原谱未标记章节。可添加标记，或按下方小节范围跳转。")+'</p>'+
+      (chapters.length ? performanceMap.runs
         .map(
           (s, i) =>
             '<div class="line">' +
@@ -2515,9 +2540,12 @@ function openPanel(name) {
               "file",
             ) +
             btn("repeat:" + i, "循环") +
+            (s.section?.custom && s.bar===s.section.bar ? btn("clearChapter:"+s.bar,"移除标记"):"")+
             "</div>",
         )
-        .join("") || "<p>"+msg("原谱没有段落标记")+"</p>";
+        .join("") : '<div class="chapterGrid">'+timeline.filter((_,i)=>i%8===0).map((mb,i)=>
+          btn("section:"+mb.start,"第 "+(mb.masterBar.index+1)+" – "+(timeline[Math.min(i*8+7,timeline.length-1)].masterBar.index+1)+" 小节","file")).join("")+"</div>");
+  }
   if (name === "pitch") {
     const strings = model.tracks.filter((t) => t.strings);
     const { low, high } = capoRange(model.tracks);
@@ -2781,6 +2809,28 @@ body.onclick = async (e) => {
       await reloadLibrary();
       openSong(newItem, parsed, bytes);
       break;
+    }
+    case "labelChapter":
+      $("chapterTitle").value=id;
+      return;
+    case "goBar":
+    case "saveChapter":
+    case "clearChapter": {
+      const index=cmd==="clearChapter"?n:Number($("chapterBar").value)-1;
+      const mb=Number.isInteger(index)&&index>=0&&index<score.masterBars.length && measure(index);
+      if(!mb)return warn("请填写有效的小节号");
+      if(cmd==="goBar"){jump(mb.start);panel.close();return}
+      const label=$("chapterTitle").value.trim();
+      if(cmd==="saveChapter"&&!label)return warn("请填写章节名称");
+      p.chapters??={};
+      if(cmd==="clearChapter")delete p.chapters[index];
+      else p.chapters[index]=label.slice(0,48);
+      performanceMap=visits(timeline,chapterList(model,p.chapters,score.masterBars.length));
+      persist();
+      drawSections();
+      refresh(true);
+      openPanel("sections");
+      return;
     }
     case "section":
       jump(n);

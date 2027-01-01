@@ -1,3 +1,4 @@
+import {patchTabRests} from "../scripts/tab-rests.mjs";
 import { defineConfig } from "vite";
 import fs from "node:fs";
 import path from "node:path";
@@ -962,7 +963,7 @@ export default defineConfig(({ mode }) => {
   if (engine.includes("window.open(") || engine.includes("Creating Blob worker"))
     throw Error("Check alphaTab static host integration");
   // Keep original names for the UI and storage, use portable URLs for hosting.
-  engine = adaptNumbered(engine);
+  engine = patchTabRests(adaptNumbered(engine));
   const engineUrl = hashed ? "engine/alphaTab-"+hash(engine)+".js" : "engine/alphaTab.js";
   notices[0] = notices[0].replace("engine/alphaTab.js",engineUrl);
   const licenseText = utf8Text(notices.join("\n\n"));

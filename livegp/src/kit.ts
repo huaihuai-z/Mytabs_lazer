@@ -33,7 +33,9 @@ function brass() {
   return tex;
 }
 export function kit(host: HTMLElement) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  let renderer: T.WebGLRenderer;
+  try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch { return flatKit(host); }
   host.append(renderer.domElement);
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-6, 6, 2, -2, 0.1, 60);
@@ -293,14 +295,19 @@ export function kit(host: HTMLElement) {
       r * (china ? 0.98 : 0.93),
       china ? 0.153 : 0.092,
       new T.MeshBasicMaterial({
-        color: 0x38ffdd,
+        color: cym ? 0xffcb72 : kind==="kick" ? 0xbf98ff : 0x51f5e3,
+        depthWrite: false, toneMapped: false,
         transparent: true,
         opacity: 0,
       }),
-      0.048,
+      0.063,
     );
+    const pulse = mesh(root, new T.CircleGeometry(r*.89,64),
+      new T.MeshBasicMaterial({color:glow.material.color,transparent:true,depthWrite:false,
+        side:T.DoubleSide,opacity:0,toneMapped:false}),0,cym?.17:.08);
+    pulse.rotation.x=Math.PI/2;
     items.push({
-      keys,
+      pulse, keys,
       root,
       head,
       stick,
@@ -339,6 +346,7 @@ export function kit(host: HTMLElement) {
       p.age += dt;
       const k = Math.exp(-p.age * (p.decay ?? (p.cym ? 3 : 15))) * p.power;
       p.glow.material.opacity = Math.min(1, Math.exp(-p.age * 9) * p.power * 3);
+      p.pulse.material.opacity=Math.min(.55,Math.exp(-p.age*12)*p.power*.91);
       if (p.cym)
         p.root.rotation.z = Math.sin(p.age * 25) * k * (p.pedal ? 0.018 : 0.16);
       else p.head.position.y = 0.022 + Math.sin(p.age * 75) * k * 0.018;
@@ -375,8 +383,8 @@ export function kit(host: HTMLElement) {
     update(notes, hit, barStart, dark) {
       setTheme(dark);
       const previous = prior;
+      if(!hit){prior.clear();return;}
       prior = new Set(notes.map((n) => barStart + "-" + n.id));
-      if (!hit) return;
       for (const n of notes) {
         if (previous.has(barStart + "-" + n.id)) continue;
         const id = n.realValue,
@@ -416,3 +424,33 @@ export function kit(host: HTMLElement) {
   };
 }
 
+
+// A hardware-independent pad view keeps hit feedback on PCs without WebGL.
+function flatKit(host:HTMLElement){
+  const grid=document.createElement("div");
+  grid.className="drumPads";
+  const groups:[string,number[]][]=[
+    ["左 Crash",[49]],["Splash",[55]],["右 Crash",[57]],["China",[52]],
+    ["踩镲",[42,44,46]],["高嗵",tomKeys.upperLeft],["中嗵",tomKeys.upperRight],
+    ["叮叮镲",[51,53,59]],["军鼓",[37,38,39,40]],["底鼓",[35,36]],["落地嗵",tomKeys.floor],
+  ];
+  const pads=groups.map(([label,keys])=>{
+    const el=document.createElement("span");el.textContent=label;grid.append(el);
+    return {el,keys};
+  });
+  host.append(grid);
+  let prior=new Set<string>();
+  return {
+    update(notes,hit,start){
+      const next=new Set<string>();
+      if(hit)for(const note of notes){
+        const key=start+"-"+note.id;next.add(key);
+        if(prior.has(key))continue;
+        const pad=pads.find(x=>x.keys.includes(note.realValue));
+        if(pad)pad.el.animate([{background:"#67e4da",color:"#15182f"},{background:"var(--panel)",color:"var(--ink)"}],250);
+      }
+      prior=next;
+    },
+    dispose(){grid.remove()}
+  };
+}

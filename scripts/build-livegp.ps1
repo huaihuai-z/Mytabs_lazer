@@ -16,7 +16,7 @@ try {
   if($LASTEXITCODE -ne 0){throw 'LiveGP build failed'}
   if(!(Test-Path 'dist/index.html') -or !(Test-Path 'dist/engine/alphaTab.js')){throw 'Incomplete LiveGP build'}
   Copy-Item -LiteralPath (Join-Path $root 'licenses/SONiVOX.txt') -Destination 'dist/licenses/SONiVOX.txt' -Force
-  [IO.File]::WriteAllText((Join-Path $live 'dist/mytabs-ready.json'),'{"engine":"LiveGP","version":"1.1.0","commit":"db47d4135a3580c72a905a7f9f3cb0f68eae38bd"}',[Text.UTF8Encoding]::new($false))
+  [IO.File]::WriteAllText((Join-Path $live 'dist/mytabs-ready.json'),'{"engine":"LiveGP","version":"1.1.0","commit":"b3a2fac5299b297abb6f2f782307c63fc1ae1106"}',[Text.UTF8Encoding]::new($false))
   New-Item -ItemType Directory -Force $destination | Out-Null
   Copy-Item -Path (Join-Path $live 'dist/*') -Destination $destination -Recurse -Force
 } finally { Pop-Location }

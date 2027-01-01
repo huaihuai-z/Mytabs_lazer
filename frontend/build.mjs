@@ -1,3 +1,4 @@
+import {patchTabRests} from "../scripts/tab-rests.mjs";
 ﻿import original from './vite.config.node.mjs';
 // Keep the extension local to the bundled 1.10.0 engine. A gain command
 // must never reset the live per-note bend or affect other strings.
@@ -34,7 +35,7 @@ export function decayPlugin(){
  patch(reset,reset+'this.mtLevel=this.mtTarget=1;this.mtRate=1-Math.exp(-1/(sampleRate*.014));');
  const sample='const sample = x * (volEnv[i] * finalGain);';
  patch(sample,'if(this.mtTarget<1){this.mtLevel+=(this.mtTarget-this.mtLevel)*this.mtRate;finalGain*=this.mtLevel;}'+sample);
- return {code,map:null};
+ return {code:patchTabRests(code),map:null};
  }};
 }
 export default {...original,worker:{plugins:()=>[decayPlugin()]},plugins:[decayPlugin(),...original.plugins]};
