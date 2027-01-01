@@ -13,4 +13,8 @@ The local songwriting assistant adapts the supplied guitar-chord.js, a reconstru
 
 ## LiveGP
 
-LiveGP © 2026 bpbd — https://github.com/bpbdq/LiveGP — https://space.bilibili.com/5928152. Original license retained in licenses/LiveGP.txt. The maintainer has obtained written authorization to publish this integration. Upstream licensing terms remain applicable. The full LiveGP 1.1.0 source is vendored under livegp/ at commit db47d4135a3580c72a905a7f9f3cb0f68eae38bd. Mytabs adds a local score handoff, return navigation, desktop build, SONiVOX soundfont a purple visual theme and next-chord previews. The original LiveGP playback/rendering/learning modules are preserved. Earlier partial integration remains in Mytabs source for compatibility. No upstream endorsement is implied.
+LiveGP © 2026 bpbd — https://github.com/bpbdq/LiveGP — https://space.bilibili.com/5928152. Original license retained in licenses/LiveGP.txt. The user confirmed written authorization for the integration. The full LiveGP 1.1.0 source is vendored under livegp/ at commit b3a2fac5299b297abb6f2f782307c63fc1ae1106. Mytabs adds a local score handoff, return navigation, desktop build, SONiVOX soundfont and a purple visual theme. Local changes include chord previews, editable sections, percussion mapping and hit feedback with a fallback for systems without WebGL. Earlier partial integration remains in Mytabs source for compatibility. No upstream endorsement is implied.
+
+## 中文说明
+
+Mytabs Lazer 基于 It’s MyTabs，保留原作者署名。alphaTab、LiveGP、字体与音色分别遵循各自的许可。两种绘谱引擎均使用 scripts/tab-rests.mjs 调整多声部休止符排版。分发时请一并保留相关许可和修改说明。

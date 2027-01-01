@@ -8,3 +8,6 @@
 backend/alphaTab.core.mjs -whitespace linguist-vendored
 frontend/public/** -whitespace
 licenses/** -whitespace
+
+*.webp binary
+*.gp5 binary
