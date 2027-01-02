@@ -5,6 +5,7 @@ const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
+const updater = require("./updater.js");
 const token = require("node:crypto").randomBytes(32).toString("hex");
 
 if (process.env.MYTABS_SMOKE === "1" && process.env.MYTABS_TEST_PROFILE) {
@@ -322,6 +323,38 @@ app.whenReady().then(async () => {
         return true;
     });
     win.once("closed",()=>ipcMain.removeHandler("mytabs:open-data-folder"));
+    let updateBusy=false;
+    function checkUpdateSender(event){
+        if(win.isDestroyed()||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||
+            new URL(event.senderFrame.url).origin!==BASE)throw Error("Invalid update window");
+    }
+    ipcMain.handle("mytabs:check-update",async event=>{
+        checkUpdateSender(event);
+        const result=await updater.check(app.getVersion());
+        return {available:result.available,version:result.version};
+    });
+    ipcMain.handle("mytabs:install-update",async (event,version)=>{
+        checkUpdateSender(event);
+        if(updateBusy)throw Error("Update already running");
+        updateBusy=true;
+        try{
+            const result=await updater.check(app.getVersion());
+            if(!result.available||result.version!==version)throw Error("Release changed; check again");
+            const setup=await updater.download(result,percent=>{
+                if(!win.isDestroyed())win.webContents.send("mytabs:update-progress",percent);
+            });
+            const target=path.dirname(process.execPath);
+            const args=fs.existsSync(path.join(target,".lazer-package"))?["--upgrade",target]:[];
+            const child=spawn(setup,args,{detached:true,stdio:"ignore",windowsHide:false});
+            await new Promise((resolve,reject)=>{child.once("spawn",resolve);child.once("error",reject)});
+            child.unref();
+            setTimeout(()=>app.quit(),100);
+            return true;
+        }finally{updateBusy=false}
+    });
+    win.once("closed",()=>{
+        ipcMain.removeHandler("mytabs:check-update");ipcMain.removeHandler("mytabs:install-update");
+    });
     win.webContents.on("will-navigate",(event,url)=>{
         if(new URL(url).origin!==BASE)event.preventDefault();
     });

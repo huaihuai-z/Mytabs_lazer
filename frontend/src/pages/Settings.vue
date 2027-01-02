@@ -6,6 +6,7 @@ import {ScrollMode} from "@coderline/alphatab";
 import SkinManager from "../components/SkinManager.vue";
 import PulseHeader from "./PulseHeader.vue";
 import {prefs,defaults,status} from "./pulse.ts";
+import {activeSkin, LIGHT_SKIN_ID, SKIN_DEFAULT_ID, setBuiltinTheme} from "../skins";
 
 const sections=[
     ["skins","皮肤","palette","浏览皮肤","管理皮肤 导入 外观"],
@@ -15,7 +16,7 @@ const sections=[
     ["audio","音频","headphones","试听与交互","试听音量 界面音效音量 声音"],
     ["graphics","图像","desktop","窗口与动画","布局 显示模式 窗口 全屏 分辨率 界面缩放 屏幕缩放 渲染器 帧数限制 线程模式 显示帧率 FPS 频谱"],
     ["online","同步","globe","播放器设置同步","载入 保存 重置 本地 同步 服务器 Load Save Reset"],
-    ["maintenance","维护","screwdriver-wrench","本地维护","刷新曲库 还原界面偏好 回收站 恢复 清空 打开数据目录"],
+    ["maintenance","维护","screwdriver-wrench","曲库修复与更新","检查曲库 重新导入 兼容性 GP5 GP8 联网升级 软件更新 刷新曲库 还原界面偏好 回收站 恢复 清空 打开数据目录"],
     ["debug","诊断","microchip","运行环境","Debug 窗口 设备 像素比 动画 桌面桥 版本"]
 ].map(([key,label,icon,sub,terms])=>({key,label,icon,sub,terms}));
 function normalise(value:unknown){
@@ -36,7 +37,12 @@ export default defineComponent({
             viewport:"",ratio:"",full:false,modeBusy:false,desktop:!!(window as any).myTabsNav?.display,
             trashAvailable:!(window as any).mytabsMobile && !window.isDemo,
             dataFolderAvailable:!!(window as any).myTabsNav?.openDataFolder,
-            trashEntries:[] as {name:string; id:string; title:string; artist:string; deletedAt:string}[],trashBusy:false,trashError:"",trashLoaded:false,
+            trashEntries:[] as {name:string; id:string; title:string; artist:string; deletedAt:string}[],trashBusy:false,trashError:"",trashLoaded:false,metadataBusy:false,
+            compatBusy:false,compatLoaded:false,compatScanned:0,compatMessage:"",
+            compatIssues:[] as {id:string;title:string;artist:string;filename:string;reasons:string[];repairable:boolean;replaceable:boolean}[],
+            compatSelected:[] as string[],
+            updateAvailable:!!(window as any).myTabsNav?.checkUpdate,
+            updateBusy:false,updateMessage:"",updateVersion:"",updateProgress:0,
             fullscreenSupported:document.fullscreenEnabled,reduce:false,version:appVersion,demo:!!window.isDemo};
     },
     computed:{
@@ -46,6 +52,7 @@ export default defineComponent({
         },
         currentLabel(){return sections.find(m=>m.key===this.activeSection)?.label || "没有匹配的设置"},
         currentSub(){return sections.find(m=>m.key===this.activeSection)?.sub || ""},
+        activeTheme(){const a=activeSkin("browse").id,b=activeSkin("score").id;return a===b?a:"custom"},
         scales(){return [...new Set([.8,1,1.1,1.2,1.3,1.4,1.5,2,3,this.setting.scale])].sort((a,b)=>a-b)}
     },
     watch:{
@@ -76,7 +83,6 @@ export default defineComponent({
     methods:{
         selectSection(key:string){
             this.activeSection=key;
-            if(key==="skins")this.skinPanelOpen=true;
         },
         async updateWindow(){
             this.viewport=window.innerWidth+" × "+window.innerHeight+" px";
@@ -120,6 +126,87 @@ export default defineComponent({
             if(window.confirm("还原界面缩放、输入、帧率及音量设置？谱面和播放器设置会保留。")){
                 Object.assign(prefs,defaults);this.message="已还原界面偏好。";
             }
+        },
+        async repairMetadata(){
+            if(this.metadataBusy||!window.confirm("批量检查缺失作者或明显乱码的谱面？其他标题、难度、收藏与原 GP 文件不会改动。"))return;
+            this.metadataBusy=true;this.message="正在重读原谱信息，曲库较大时可能需要一段时间。";
+            try{
+                const response=await fetch(baseURL+"/api/tabs/repair-metadata",{method:"POST",credentials:"include"});
+                const result=await response.json();
+                if(!response.ok||!result.ok)throw Error();
+                this.message=`检查 ${result.scanned} 首，修复 ${result.repaired} 首，无法解析 ${result.failed} 首。`;
+                status.refresh++;
+            }catch{this.message="批量修复未完成，请重试。"}
+            finally{this.metadataBusy=false}
+        },
+        chooseTheme(light:boolean){
+            setBuiltinTheme(light?LIGHT_SKIN_ID:SKIN_DEFAULT_ID.browse);
+        },
+        compatibilityReason(reason:string){
+            return ({metadata:"作者 / 标题可修复",analysis:"旧版解析或分析需更新",source:"源文件无法读取或解析",config:"曲库配置损坏，需人工恢复"} as Record<string,string>)[reason]||reason;
+        },
+        async scanCompatibility(){
+            if(this.compatBusy)return;
+            this.compatBusy=true;this.compatMessage="正在检查库内原谱，请稍候…";
+            try{
+                const response=await fetch(baseURL+"/api/tabs/check-compatibility",{method:"POST",credentials:"include"});
+                const result=await response.json();
+                if(!response.ok||!result.ok)throw Error();
+                this.compatIssues=result.issues;this.compatSelected=this.compatIssues.filter(i=>i.repairable).map(i=>i.id);
+                this.compatScanned=result.scanned;this.compatLoaded=true;
+                this.compatMessage=`检查 ${result.scanned} 首，${result.issues.length} 首需要处理。`;
+            }catch{this.compatMessage="检查未完成，请重试。"}
+            finally{this.compatBusy=false}
+        },
+        async reimportSelected(){
+            if(this.compatBusy||!this.compatSelected.length||!window.confirm("使用库内原谱重新解析所选曲目？收藏、手动难度、音频和原始谱面会保留。"))return;
+            this.compatBusy=true;this.compatMessage="正在重新解析…";
+            let repaired=0,failed=0;
+            try{
+                for(let offset=0;offset<this.compatSelected.length;offset+=100){
+                    const response=await fetch(baseURL+"/api/tabs/reimport-compatibility",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:this.compatSelected.slice(offset,offset+100)})});
+                    const result=await response.json();
+                    if(!response.ok||!result.ok)throw Error();
+                    repaired+=result.repaired;failed+=result.failed;
+                    const done=new Set(result.results.filter((r:any)=>r.ok).map((r:any)=>r.id));
+                    this.compatIssues=this.compatIssues.filter(i=>!done.has(i.id));
+                }
+                this.compatSelected=this.compatIssues.filter(i=>i.repairable).map(i=>i.id);
+                this.compatMessage=`重新解析完成：成功 ${repaired} 首，失败 ${failed} 首。`;status.refresh++;
+            }catch{this.compatMessage=`已修复 ${repaired} 首，操作未全部完成；请重新检查。 `;status.refresh++}
+            finally{this.compatBusy=false}
+        },
+        async replaceCompatibility(id:string,event:Event){
+            const input=event.target as HTMLInputElement,file=input.files?.[0];input.value="";
+            if(!file||this.compatBusy||!window.confirm("确认这是同一首曲目的原谱？旧谱文件和曲库资料会保留；不同版本的谱面可能需要重新对齐伴奏。"))return;
+            this.compatBusy=true;this.compatMessage="正在校验替换谱面…";
+            try{
+                const body=new FormData();body.append("file",file);
+                const response=await fetch(baseURL+"/api/tab/"+encodeURIComponent(id)+"/reimport-source",{method:"POST",credentials:"include",body});
+                const result=await response.json();if(!response.ok||!result.ok)throw Error();
+                this.compatIssues=this.compatIssues.filter(i=>i.id!==id);this.compatSelected=this.compatSelected.filter(i=>i!==id);
+                this.compatMessage="已重新导入，原曲库记录与旧谱文件已保留。";status.refresh++;
+            }catch{this.compatMessage="原谱不受支持或解析失败，旧记录未被替换。"}
+            finally{this.compatBusy=false}
+        },
+        async checkUpdate(){
+            if(this.updateBusy)return;
+            this.updateBusy=true;this.updateMessage="正在检查 GitHub 正式版本…";this.updateVersion="";
+            try{
+                const result=await (window as any).myTabsNav.checkUpdate();
+                this.updateVersion=result.available?result.version:"";
+                this.updateMessage=result.available?`发现新版 v${result.version}`:"已是最新正式版本。";
+            }catch{this.updateMessage="无法检查更新，请检查网络或稍后重试。"}
+            finally{this.updateBusy=false}
+        },
+        async installUpdate(){
+            if(this.updateBusy||!this.updateVersion||!window.confirm("下载并校验新版安装包？完成后将关闭 Mytabs 并打开安装向导，个人曲库保留。"))return;
+            this.updateBusy=true;this.updateProgress=0;this.updateMessage="正在下载并校验安装包…";
+            const bridge=(window as any).myTabsNav;
+            const off=bridge.onUpdateProgress((percent:number)=>{this.updateProgress=percent});
+            try{await bridge.installUpdate(this.updateVersion);this.updateMessage="已启动安装向导。"}
+            catch{this.updateMessage="下载或校验失败，当前版本未改动，请重试。"}
+            finally{off();this.updateBusy=false}
         },
         async loadTrash(){
             if(!this.trashAvailable || this.trashBusy)return;
@@ -255,6 +342,11 @@ export default defineComponent({
                         </div>
                     </template>
                     <template v-else-if="activeSection==='skins'">
+                        <div class="st-group-title">主题</div>
+                        <div class="theme-pair" role="group" aria-label="主题">
+                            <button class="theme-choice dark" :aria-pressed="activeTheme==='pulse-violet'" @click="chooseTheme(false)"><span class="theme-sample"><i></i><i></i><i></i></span><b>暗</b><small>黑紫色 · 默认</small></button>
+                            <button class="theme-choice light" :aria-pressed="activeTheme==='pulse-light'" @click="chooseTheme(true)"><span class="theme-sample"><i></i><i></i><i></i></span><b>亮</b><small>白紫色</small></button>
+                        </div>
                         <div class="st-btns"><button @click="skinPanelOpen=true">管理浏览皮肤</button></div>
                     </template>
                     <template v-else-if="activeSection==='input'">
@@ -268,6 +360,26 @@ export default defineComponent({
                     </template>
                     <template v-else-if="activeSection==='maintenance'">
                         <div class="st-btns"><button v-if="!demo" @click="refreshLibrary">返回并刷新曲库</button><button @click="restoreDisplay">还原界面偏好</button><button v-if="dataFolderAvailable" @click="openDataFolder">打开数据目录</button></div>
+                        <div v-if="trashAvailable" class="st-btns"><button :disabled="metadataBusy" @click="repairMetadata">{{metadataBusy?'正在修复…':'修复缺失作者 / 乱码'}}</button></div>
+                        <section v-if="updateAvailable" class="trash-panel">
+                            <div class="trash-top"><div><h3>软件更新</h3><p>当前版本 {{version}} · GitHub 正式版</p></div>
+                                <div class="st-btns"><button :disabled="updateBusy" @click="checkUpdate">检查更新</button><button v-if="updateVersion" :disabled="updateBusy" @click="installUpdate">下载并安装 v{{updateVersion}}</button></div>
+                            </div>
+                            <p v-if="updateMessage" class="st-hint" role="status">{{updateMessage}} <span v-if="updateBusy && updateProgress">{{updateProgress}}%</span></p>
+                            <progress v-if="updateBusy && updateProgress" :value="updateProgress" max="100" style="width:100%;accent-color:#b5a5ff"></progress>
+                        </section>
+                        <section v-if="trashAvailable" class="trash-panel">
+                            <div class="trash-top"><div><h3>曲库兼容性检查</h3><p>筛选旧版 GP 解析、信息或源文件异常，原位重新导入，不重复建档。</p></div>
+                                <div class="st-btns"><button :disabled="compatBusy || metadataBusy" @click="scanCompatibility">{{compatBusy?'处理中…':'检查曲库'}}</button><button :disabled="compatBusy || !compatSelected.length" @click="reimportSelected">重新解析 ({{compatSelected.length}})</button></div>
+                            </div>
+                            <p v-if="compatMessage" role="status" class="st-hint">{{compatMessage}}</p>
+                            <div v-if="compatLoaded && compatIssues.some(i=>i.repairable)" class="st-btns"><button :disabled="compatBusy" @click="compatSelected=compatIssues.filter(i=>i.repairable).map(i=>i.id)">全选可修复</button><button :disabled="compatBusy" @click="compatSelected=[]">取消选择</button></div>
+                            <div v-for="issue in compatIssues" :key="issue.id" class="trash-entry">
+                                <input v-if="issue.repairable" v-model="compatSelected" type="checkbox" :value="issue.id" :disabled="compatBusy" :aria-label="issue.title" style="accent-color:#b5a5ff">
+                                <div class="trash-meta"><strong>{{issue.title}}</strong><small>{{issue.artist}} · {{issue.reasons.map(compatibilityReason).join(' / ')}}</small></div>
+                                <div v-if="!issue.repairable && issue.replaceable" class="st-btns"><button :disabled="compatBusy" @click="(($event.currentTarget as HTMLElement).nextElementSibling as HTMLInputElement).click()">选择原谱</button><input type="file" hidden accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.capx" @change="replaceCompatibility(issue.id,$event)"></div>
+                            </div>
+                        </section>
                         <section v-if="trashAvailable" class="trash-panel">
                             <div class="trash-top">
                                 <div><h3>回收站</h3><p>恢复已删除的谱面，或永久清除不再需要的文件。</p></div>
@@ -892,4 +1004,10 @@ export default defineComponent({
 .trash-meta strong,.trash-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trash-meta small{opacity:.66;font-size:11px}.trash-empty{opacity:.65;text-align:center;padding:12px}.trash-error{color:#ff94ae}.trash-danger{color:#ff94ae}
 .trash-panel button:disabled{opacity:.4;cursor:not-allowed}
+.theme-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.theme-choice{display:grid;gap:7px;padding:12px;border-radius:16px;border:2px solid var(--sk-border);text-align:left;color:var(--sk-text);background:var(--sk-surface);cursor:pointer;transition:border-color .18s,transform .18s}
+.theme-choice:hover{transform:translateY(-2px)}.theme-choice[aria-pressed=true]{border-color:var(--sk-accent);box-shadow:0 0 0 1px var(--sk-accent)}
+.theme-choice b{font-size:17px}.theme-choice small{color:var(--sk-muted)}
+.theme-sample{display:grid;gap:5px;aspect-ratio:2.5;padding:12px;border-radius:10px;background:#211c37}.theme-sample i{display:block;border-radius:6px;height:8px;background:#504578}.theme-sample i:first-child{background:#b5a5ff;width:70%}.theme-sample i:last-child{width:84%}
+.theme-choice.light .theme-sample{background:#f2eefb;border:1px solid #d9d0ea}.theme-choice.light .theme-sample i{background:#dccff1}.theme-choice.light .theme-sample i:first-child{background:#7653c7}
 </style>

@@ -33,6 +33,13 @@ contextBridge.exposeInMainWorld("myTabsNav", {
     canGoBack: navCanGoBack,
     display: value => ipcRenderer.invoke("pulse:display",value),
     openDataFolder: () => ipcRenderer.invoke("mytabs:open-data-folder"),
+    checkUpdate: () => ipcRenderer.invoke("mytabs:check-update"),
+    installUpdate: version => ipcRenderer.invoke("mytabs:install-update",version),
+    onUpdateProgress(callback) {
+        const listener=(_event,percent)=>callback(percent);
+        ipcRenderer.on("mytabs:update-progress",listener);
+        return ()=>ipcRenderer.removeListener("mytabs:update-progress",listener);
+    },
     onClosing(callback) {
         const close = () => callback();
         ipcRenderer.on("mytabs:closing",close);

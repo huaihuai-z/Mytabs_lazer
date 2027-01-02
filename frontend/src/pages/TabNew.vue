@@ -1,13 +1,11 @@
 <script>
-import { defineComponent } from "vue";
+import { defineComponent, markRaw } from "vue";
 import DifficultyPicker from "../components/DifficultyPicker.vue";
 import BenchGuide from "../components/BenchGuide.vue";
 import PulseHeader from "./PulseHeader.vue";
 
 import { baseURL } from "../app.js";
 import { supportedFormatCommaString } from "../../../backend/common.js";
-
-const alphaTab = await import("@coderline/alphatab");
 
 export default defineComponent({
     components: { PulseHeader, DifficultyPicker, BenchGuide },
@@ -16,27 +14,38 @@ export default defineComponent({
             files: [], drag:false, completed:0, error:"",
             supportedFormatCommaString,
             isUploading: false,
+            archives:[], archiveBusy:false, archiveStop:false, archiveAbort:null, archiveSequence:0, disposed:false,
         };
     },
     computed:{
-        busy(){ return this.isUploading },
+        busy(){ return this.isUploading || this.archiveBusy },
+        pickerAccept(){ return this.supportedFormatCommaString+", .zip" },
     },
+    beforeUnmount(){ this.disposed=true;this.stopArchives(); },
     methods: {
-        addFiles(list){
+        async addFiles(list){
             this.drag=false;
             if(this.busy)return;
-            const errors=[];
+            const errors=[], pending=[];
             let added=0;
             for(const file of Array.from(list||[])){
                 const name=file.name;
-                if(added>=10){errors.push("一次最多导入 10 份谱面");break}
+                if(/\.zip$/i.test(name)){
+                    if(pending.length>=10){if(!errors.includes("一次最多选择 10 个 ZIP"))errors.push("一次最多选择 10 个 ZIP");continue}
+                    const a={key:++this.archiveSequence,name,state:"等待",total:0,done:0,added:0,skipped:0,failed:0,ignored:0,current:"",error:"",items:[],showResults:false,showCount:50};
+                    this.archives.push(a);
+                    pending.push({file,a:this.archives[this.archives.length-1]});
+                    continue;
+                }
+                if(added>=10){if(!errors.includes("一次最多导入 10 份独立谱面"))errors.push("一次最多导入 10 份独立谱面");continue}
                 if(this.files.some(f=>f.name===name&&f.file.size===file.size&&f.file.lastModified===file.lastModified)){errors.push(name+" 已在列表中");continue}
                 const invalid=!this.supportedFormatCommaString.split(", ").includes("."+name.split(".").pop().toLowerCase())?"格式不支持":file.size>500*1024*1024?"超过 500 MB":"";
                 this.files.push({name,file,state:invalid?"失败":"等待",error:invalid,invalid:!!invalid,id:null,tab:null,difficulty:null,saving:false,dirty:false});
                 added++;
             }
             this.error=errors.join(" · ");
-            this.upload();
+            await this.upload();
+            if(pending.length&&!this.disposed)await this.importArchives(pending);
         },
         async loadResult(f) {
             const res=await fetch(baseURL+"/api/tab/"+f.id,{credentials:"include"});
@@ -59,17 +68,11 @@ export default defineComponent({
                         if(!f.id){
                             f.state="解析";
                             await new Promise(r=>setTimeout(r,0));
-                            const data=await f.file.arrayBuffer();
-                            const settings=new alphaTab.Settings();
-                            if(data.byteLength>96*1024*1024)settings.importer.maxDecodingBufferSize=256*1024*1024;
-                            let score;
-                            try{score=alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(data),settings)}
-                            catch{throw Error("无法解析谱面，文件可能损坏或格式不兼容")}
-                            const fallback=f.name.replace(/\.[^.]+$/,"").replace(/\s*[（(](?:乐队)?总谱[)）]|\s*\[[^\]]*\]|\s*\d+(?:\.\d+)?\s*BPM|\s*\d+\s*小节/gi,"").trim();
                             const formData=new FormData();
                             formData.append("file",f.file);
-                            formData.append("title",score.title?.trim()||fallback||"未命名谱面");
-                            formData.append("artist",score.artist?.trim()||"");
+                            formData.append("title","");
+                            formData.append("artist","");
+                            formData.append("autoMetadata","1");
                             f.state="上传与分析";
                             const res=await fetch(baseURL+"/api/new-tab",{method:"POST",credentials:"include",body:formData});
                             if(!res.ok){const error=await res.json().catch(()=>({}));throw Error(error.msg||"导入失败，请重试")}
@@ -84,6 +87,63 @@ export default defineComponent({
             }finally{this.isUploading=false}
         },
         retry(f){f.state="等待";this.upload()},
+        stopArchives(){
+            if(!this.archiveBusy)return;
+            this.archiveStop=true;
+            this.archiveAbort?.abort();
+        },
+        async importArchives(pending){
+            this.archiveBusy=true;this.archiveStop=false;
+            try{
+                for(const {file,a} of pending){
+                    if(this.archiveStop){a.state="已取消";continue}
+                    a.state="读取压缩包";a.current="正在上传与扫描 ZIP…";
+                    if(file.size>500*1024*1024){a.state="失败";a.error="ZIP 超过 500 MB";a.current="";continue}
+                    this.archiveAbort=markRaw(new AbortController());
+                    let finished=false;
+                    try{
+                        const response=await fetch(baseURL+"/api/new-tab/archive",{method:"POST",credentials:"include",headers:{"Content-Type":"application/zip"},body:file,signal:this.archiveAbort.signal});
+                        if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.msg||"无法读取 ZIP")}
+                        if(!response.body)throw Error("未收到导入进度");
+                        const reader=response.body.getReader(),decoder=new TextDecoder();
+                        let buffer="";
+                        const apply=line=>{
+                            if(!line.trim())return;
+                            const event=JSON.parse(line);
+                            if(event.type==="start"){
+                                a.total=event.total;a.ignored=event.ignored;a.state="导入中";a.current="正在匹配曲库中的重复谱面…";
+                            }else if(event.type==="reading"){
+                                a.current=event.name;
+                            }else if(event.type==="item"){
+                                a.items.push(event.item);
+                                Object.assign(a,{done:event.done,added:event.added,skipped:event.skipped,failed:event.failed});
+                            }else if(event.type==="done"){
+                                Object.assign(a,{done:event.done,total:event.total,added:event.added,skipped:event.skipped,failed:event.failed,ignored:event.ignored});
+                                a.state=event.failed?(event.added||event.skipped?"部分完成":"失败"):"导入完成";a.current="";finished=true;
+                            }else if(event.type==="error"){throw Error(event.msg||"压缩包导入失败")}
+                        };
+                        try{
+                            for(;;){
+                                const {done,value}=await reader.read();
+                                if(done){buffer+=decoder.decode();if(buffer.trim())apply(buffer);break}
+                                buffer+=decoder.decode(value,{stream:true});
+                                let end;
+                                while((end=buffer.indexOf("\n"))>=0){apply(buffer.slice(0,end));buffer=buffer.slice(end+1)}
+                                if(buffer.length>1024*1024)throw Error("导入进度数据异常");
+                            }
+                        }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+                        if(!finished)throw Error("导入连接提前结束，已完成的谱面仍保留");
+                    }catch(e){
+                        a.state=this.archiveStop?"已取消":a.done?"部分完成":"失败";
+                        a.error=this.archiveStop?"已停止剩余导入；完成的谱面已保留。":e?.message||"ZIP 导入失败";
+                        a.current="";
+                    }finally{this.archiveAbort=null}
+                }
+            }finally{this.archiveBusy=false;this.archiveStop=false}
+        },
+        openArchiveItem(item,details=false){
+            if(!this.busy&&item.id)this.$router.push("/tab/"+encodeURIComponent(item.id)+(details?"/edit/info":""));
+        },
         async saveResult(f) {
             if(!f.tab||f.saving||!f.dirty)return !f.dirty;
             f.saving=true;f.error="";
@@ -111,16 +171,38 @@ export default defineComponent({
   <div class="intro"><h1>导入谱面</h1><span>MYTABS &nbsp; / &nbsp; 曲库</span></div>
   <div class="workspace">
    <section class="local">
-    <h2><font-awesome-icon icon="folder"/>本地文件 <small>{{files.length}} 项</small></h2>
-    <input ref="picker" type="file" hidden multiple :accept="supportedFormatCommaString" @change="addFiles($event.target.files);$event.target.value=''"/>
+    <h2><font-awesome-icon icon="folder"/>本地文件 <small>{{files.length+archives.length}} 项</small></h2>
+    <input ref="picker" type="file" hidden multiple :accept="pickerAccept" @change="addFiles($event.target.files);$event.target.value=''"/>
     <button class="drop" :class="{drag}" :disabled="busy" @click="$refs.picker.click()" @dragover.prevent="drag=true" @dragleave="drag=false">
       <svg viewBox="0 0 72 60" width="72" height="60" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 45V14Q5 9 10 9H26L33 16H58Q63 16 63 21V25"/><path fill="#67eff42a" d="M5 46L14 26H69L59 51H9Q4 51 5 46Z"/><path d="M27 38L36 30L44 38M36 31V46"/></svg>
-      <strong>拖入谱面，或点击选择文件</strong>
+      <strong>拖入谱面或 ZIP，或点击选择文件</strong>
       <span>Guitar Pro · MusicXML · Capella</span>
-      <small>{{supportedFormatCommaString}}</small>
+      <small>{{pickerAccept}}</small>
     </button>
     <p v-if="error" role="alert">{{error}}</p>
-    <p class="import-limit">每批最多 10 份，单份不超过 500 MB。选择后自动导入。</p>
+    <p class="import-limit">独立谱面每批最多 10 份，单份不超过 500 MB。选择后自动导入。 ZIP 每包最多 500 MB、1000 份谱面，自动识别子文件夹中的谱面并跳过内容完全相同的文件。</p>
+    <div v-if="archives.length" class="archives">
+     <div v-for="a in archives" :key="a.key" class="result archive-result">
+      <div class="result-head"><span :title="a.name"><font-awesome-icon icon="folder"/> {{a.name}}</span><b :class="{failed:a.state==='失败'}">{{a.state}}</b></div>
+      <div v-if="a.total" class="archive-progress" role="progressbar" :aria-label="a.name+' 导入进度'" :aria-valuenow="a.done" :aria-valuemax="a.total"><i :style="{width:(100*a.done/a.total)+'%'}"></i></div>
+      <div v-if="a.total" class="archive-count"><strong>{{a.done}} / {{a.total}}</strong><span>新增 {{a.added}}</span><span>重复 {{a.skipped}}</span><span :class="{failed:a.failed}">失败 {{a.failed}}</span><span v-if="a.ignored">忽略 {{a.ignored}} 个非谱面文件</span></div>
+      <p v-if="a.current" class="archive-current">{{a.current}}</p>
+      <p v-if="a.error" role="alert">{{a.error}}</p>
+      <div class="result-actions">
+       <button v-if="archiveBusy && (a.state==='导入中'||a.state==='读取压缩包')" type="button" @click="stopArchives">停止剩余导入</button>
+       <button v-if="a.items.length" type="button" @click="a.showResults=!a.showResults">{{a.showResults?'收起结果':'查看结果'}}（{{a.items.length}}）</button>
+      </div>
+      <div v-if="a.showResults" class="archive-items">
+       <div v-for="(item,i) in a.items.slice(0,a.showCount)" :key="i" class="archive-item">
+        <div class="archive-item-meta"><b :title="item.name">{{item.title||item.name}}</b><small>{{item.artist||"原谱未填写作者"}}</small><small v-if="item.error" class="failed">{{item.error}}</small></div>
+        <span :class="{failed:item.state==='failed'}">{{item.state==='added'?'已导入':item.state==='skipped'?'已存在':'失败'}}</span>
+        <button v-if="item.id" type="button" :disabled="busy" @click="openArchiveItem(item,true)">详情</button>
+        <button v-if="item.id" type="button" :disabled="busy" @click="openArchiveItem(item)">打开</button>
+       </div>
+       <button v-if="a.items.length>a.showCount" type="button" @click="a.showCount+=50">显示更多（{{a.items.length-a.showCount}}）</button>
+      </div>
+     </div>
+    </div>
     <div v-if="files.length" class="results">
      <div v-for="(f,i) in files" :key="f.name+'-'+f.file.lastModified" class="result">
       <div class="result-head"><span :title="f.name">{{f.name}}</span><b :class="{failed:f.state==='失败'}">{{f.state}}</b><button type="button" :disabled="busy||f.saving" :aria-label="'移除 '+f.name" @click="files.splice(i,1)">×</button></div>
@@ -129,7 +211,7 @@ export default defineComponent({
       <div v-if="f.tab">
        <div class="result-meta">
         <label>标题<input aria-label="标题" v-model="f.tab.title" :disabled="f.saving" @input="f.dirty=true" @blur="!$event.relatedTarget?.closest('.result') && saveResult(f)" @keydown.enter="$event.target.blur()"></label>
-        <label>艺术家<input aria-label="艺术家" v-model="f.tab.artist" :disabled="f.saving" @input="f.dirty=true" @blur="!$event.relatedTarget?.closest('.result') && saveResult(f)" @keydown.enter="$event.target.blur()"></label>
+        <label>艺术家<input aria-label="艺术家" v-model="f.tab.artist" placeholder="原谱未填写艺术家" :disabled="f.saving" @input="f.dirty=true" @blur="!$event.relatedTarget?.closest('.result') && saveResult(f)" @keydown.enter="$event.target.blur()"></label>
        </div>
        <fieldset :disabled="f.saving"><DifficultyPicker v-model="f.difficulty" :analytics="f.tab.analytics" :title="f.tab.title" :artist="f.tab.artist" @update:modelValue="f.dirty=true" @browse="$refs.guide.show($event)" show-guide/></fieldset>
        <div class="result-actions">
@@ -335,8 +417,8 @@ export default defineComponent({
 .import-page .workspace{grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);margin:auto;grid-template-rows:auto 1fr}
 .import-page .workspace aside{grid-area:1/2/3/3;position:sticky;top:12px;max-height:calc(100vh - 155px);overflow:auto;scrollbar-width:thin}
 
-.import-page .local:has(.results) .drop{min-height:94px;gap:6px}
-.import-page .local:has(.results) .drop svg{display:none}
+.import-page .local:has(.results,.archives) .drop{min-height:94px;gap:6px}
+.import-page .local:has(.results,.archives) .drop svg{display:none}
 @media(max-width:980px){.import-page .workspace{grid-template-columns:minmax(0,1fr)}.import-page .workspace aside{grid-area:auto;position:static;max-height:none}}
 .import-page .local{min-width:0}.import-page .drop{min-height:195px}
 .import-page .results{display:grid;gap:12px;margin-top:14px}
@@ -351,4 +433,19 @@ export default defineComponent({
 
 .import-page .import-limit{font-size:12px;opacity:.8;margin-top:8px}
 .import-page :focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+
+.import-page .archives{display:grid;gap:10px;margin-top:14px}
+.import-page .archive-progress{height:7px;border-radius:7px;overflow:hidden;background:#ffffff15;margin:9px 0}
+.import-page .archive-progress i{display:block;height:100%;background:linear-gradient(90deg,#a68cf2,#c0aaff);transition:width .25s ease;border-radius:7px}
+.import-page .archive-count{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:12px;color:#e6e0f7}
+.import-page .archive-count strong{font-variant-numeric:tabular-nums;color:#fff}
+.import-page .archive-current{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.import-page .archive-items{margin-top:10px;max-height:420px;overflow:auto;overscroll-behavior:contain}
+.import-page .archive-item{display:flex;gap:8px;align-items:center;border-top:1px solid #ffffff17;padding:9px 0}
+.import-page .archive-item-meta{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.import-page .archive-item-meta b,.import-page .archive-item-meta small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.import-page .archive-item-meta small{color:#bdb6d0;font-size:11px}
+.import-page .archive-item>span{font-size:11px;white-space:nowrap;color:#cfc1fa}
+.import-page .archive-item button{padding:5px 8px;font-size:11px;white-space:nowrap}
+.import-page .archives .failed{color:#ffafba}
 </style>

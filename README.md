@@ -2,7 +2,7 @@
 
 Read Guitar Pro tabs, write guitar parts and practise tricky passages on Windows x64. Your scores, drafts and practice settings stay on your computer.
 
-[中文介绍](#中文介绍) · [Windows builds](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [What's new in 0.71.1](CHANGELOG.md)
+[中文介绍](#中文介绍) · [Windows builds](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [What's new in 0.71.2](CHANGELOG.md)
 
 ## Follow the solo in the full score
 
@@ -49,9 +49,13 @@ Pitch detection runs locally. Microphone audio is neither recorded nor uploaded.
 
 <sub>Playback demos · Buckethead’s <em>Soothsayer</em>, tab credited to BEADHANGERONE. Editor demo · <em>Violet Study</em>.<br>播放演示选自 Buckethead《Soothsayer》，原谱署名 BEADHANGERONE。创作演示使用《Violet Study》。</sub>
 
+Import ordinary ZIP archives on the desktop by dropping or selecting a ZIP in the import page. Mytabs finds supported scores in nested folders, imports them individually, skips byte-identical duplicates and reports failed files without stopping the batch. Each ZIP can contain up to 1,000 scores (500 MB archive, 128 MB per expanded score).
+
 ## Install or build
 
 - **Installer** · Open **Mytabs Lazer.exe**, choose the folder and tick the desktop shortcut if you want one. The local demo edition includes Buckethead’s *Soothsayer* on first launch. Existing libraries are left intact.
+- **Upgrade & repair** · Install over your existing installer-managed directory, or check for official releases in Settings → Maintenance → Software update. The installer validates the download, retains a rollback copy of the old program and leaves the user profile intact. Run the library compatibility check to re-analyze selected older scores in place or recover missing sources.
+- **Themes** · Choose Light (white/violet) or Dark (black/violet, default) in Settings → Skins. Both browse and score views follow the paired theme; import custom skins independently.
 - **Portable build** · Download the Windows x64 ZIP from [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases/latest), extract it and start **Mytabs-lazer.exe**. Keep the resources and DLLs together. Public builds contain no personal scores. GitHub’s source ZIP requires a build.
 - **From source** · On Windows x64 with PowerShell, Node.js 24.19.0 and Deno 2.9.7, run `./scripts/build.ps1`. See [installer packaging](installer/README.md). The app UI is primarily Simplified Chinese.
 
@@ -67,11 +71,13 @@ Mytabs Lazer 是 Windows x64 桌面吉他谱工具。可以在整张谱上写弹
 - **滚动练习** · 全览下按住 Ctrl 滚动滚轮缩放。切换至 LiveGP 时保留位置。点击「章节」跳转或循环段落。原谱没有标记时，可输入起始小节手动添加。指板右侧预告下一和弦，切到鼓轨可查看击打高亮。
 - **调音器** · 在顶栏或谱面内打开，支持 4 弦尤克里里、4、5 弦贝斯和 6、7、8 弦吉他（尤克里里含 High G、Low G、High/Low A、Baritone DGBE），提供标准、Drop、开放式及 DADGAD 等调弦预设（随乐器类型而异），可保存自定义方案或载入当前分谱的调弦。通过电脑内置麦克风或 USB 声卡收音，支持声道选择、自动识弦、手动锁弦、音分显示、参考音与 A4 基准音调整（420–460 Hz）。音高分析在本机完成，不录制、不上传。
 - **尤克里里谱** · 导入四弦 GP 谱时保留原调弦，全览和 LiveGP 支持播放与和弦预告。创作工作台可新建空白尤克里里谱。尤克里里暂用通用难度估分，不套用吉他基准。
-- **曲库** · 导入时参考同档曲目微调难度，或恢复自动评分。
+- **曲库** · 导入时参考同档曲目微调难度，或恢复自动评分。桌面导入页支持普通 ZIP 批量导入，递归识别 GP 等支持的谱面格式，跳过内容完全相同的谱面，单份失败不影响其他谱面。每包最多 1000 份、500 MB，单份展开后不超过 128 MB。
 
 ### 安装与数据
 
 - **安装包** · 打开 **Mytabs Lazer.exe**，选择位置并按需勾选桌面快捷方式。本地演示版首次建库时带有 Buckethead 的《Soothsayer》，不会覆盖现有曲库。
+- **升级与修复** · 支持在旧版安装目录覆盖升级；也可进入「设置 → 维护 → 软件更新」联网检查正式版本。下载校验后启动安装向导，保留旧程序备份和独立曲库。通过「曲库兼容性检查」筛选问题谱面，直接原位重新解析或选择原谱恢复。
+- **主题** · 在「设置 → 皮肤」选择白紫色「亮」或默认黑紫色「暗」，同步浏览与谱面界面，并可独立导入自定义皮肤。
 - **便携版** · 从 [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases/latest) 下载 Windows x64 ZIP，解压后双击 **Mytabs-lazer.exe**。请保留资源目录及 DLL。公开构建不含个人谱面。
 - **源码构建** · 在 Windows x64 上安装 Node.js 24.19.0 和 Deno 2.9.7 后，用 PowerShell 执行 `./scripts/build.ps1`。详见[安装包说明](installer/README.md)。
 

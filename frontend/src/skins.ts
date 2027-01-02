@@ -33,6 +33,7 @@ export interface SkinDefinition {
 
 export const SKIN_KIND_LABEL: Record<SkinKind, string> = { browse: "浏览皮肤", score: "谱面皮肤" };
 export const SKIN_DEFAULT_ID: Record<SkinKind, string> = { browse: "pulse-violet", score: "pulse-violet" };
+export const LIGHT_SKIN_ID = "pulse-light";
 
 const PALETTE_KEYS: (keyof SkinPalette)[] = [
   "bg", "surface", "raised", "text", "muted", "accent", "accentAlt", "border",
@@ -51,12 +52,21 @@ const pulsePalette: SkinPalette = {
   paper: "#1D1D33", ink: "#F4F3FF", subInk: "#CBC8E7", staffLine: "#767595",
 };
 const pulseSkin = (kind: SkinKind): SkinDefinition => ({
-  schemaVersion: 1, kind, id: SKIN_DEFAULT_ID[kind], name: "紫韵 · Pulse", author: "MyTabs",
+  schemaVersion: 1, kind, id: SKIN_DEFAULT_ID[kind], name: "暗", author: "MyTabs",
   description: "柔和的紫色光晕，深靛底色与清晰的浅色谱线。", version: "1.0.0",
   motif: "plain", tokens: { ...pulsePalette },
 });
+const lightPalette: SkinPalette = {
+  bg:"#F4F0FC", surface:"#FCFAFF", raised:"#E9E1F6", text:"#2B2343", muted:"#625777",
+  accent:"#6945BD", accentAlt:"#475CA8", border:"#CEC3E5", highlight:"#80459B",
+  paper:"#FFFDFF", ink:"#251F3C", subInk:"#5B5073", staffLine:"#8A80A4",
+};
+const lightSkin=(kind:SkinKind):SkinDefinition=>({
+  schemaVersion:1,kind,id:LIGHT_SKIN_ID,name:"亮",author:"MyTabs",version:"1.0.0",
+  description:"柔白纸面、淡紫玻璃与清晰的深紫墨色。",motif:"plain",tokens:{...lightPalette},
+});
 export const BUILTIN_SKINS: Record<SkinKind, SkinDefinition[]> = {
-  browse: [pulseSkin("browse")], score: [pulseSkin("score")],
+  browse: [pulseSkin("browse"),lightSkin("browse")], score: [pulseSkin("score"),lightSkin("score")],
 };
 
 const storageKey = (kind: SkinKind, slot: string) => `mytabs.skin.v1.${kind}.${slot}`;
@@ -165,6 +175,7 @@ export function applySkinToDocument(kind: SkinKind, skin = activeSkin(kind)) {
   const palette = fullPalette(skin);
   for (const key of PALETTE_KEYS) document.documentElement.style.setProperty(CSS_VAR[key], palette[key]);
   document.documentElement.dataset[`mySkin${kind[0].toUpperCase()}${kind.slice(1)}`] = skin.id;
+  document.documentElement.dataset.currentSkin = skin.id;
   if (kind === "browse") document.documentElement.dataset.mySkinMotifBrowse = skin.motif;
   else document.documentElement.dataset.mySkinMotifScore = skin.motif;
 }
@@ -175,6 +186,13 @@ export function setActiveSkin(kind: SkinKind, id: string) {
   writeStorage(storageKey(kind, "active"), id);
   applySkinToDocument(kind);
   return true;
+}
+/** The two built-in themes are paired. Imported browse/score skins can still
+ * be selected independently; choosing a built-in pair is an explicit action. */
+export function setBuiltinTheme(id:string,current:SkinKind="browse"){
+  if(id!==LIGHT_SKIN_ID&&id!==SKIN_DEFAULT_ID.browse)return false;
+  setActiveSkin(current==="browse"?"score":"browse",id);
+  return setActiveSkin(current,id);
 }
 
 export function importSkinFile(text: string, expectedKind: SkinKind): { skin: SkinDefinition; replaced: boolean } {

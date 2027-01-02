@@ -1,5 +1,7 @@
-import {backfillAnalytics, ensureAnalytics, getAnalyticsMax} from "./tab.ts";
-import { importer, exporter, Settings } from "./alphaTab.core.mjs";
+import {backfillAnalytics, decodeTabScore, ensureAnalytics, getAnalyticsMax, readScoreMetadata, recoverScoreMetadata, repairLibraryMetadata,inspectLibraryCompatibility,reimportCompatibility,reimportCompatibilitySource} from "./tab.ts";
+import { importer, exporter, model, Settings } from "./alphaTab.core.mjs";
+import {prepareGp8} from "./gp8Compat.mjs";
+import { importArchiveScores, readArchiveUpload } from "./archiveImport.ts";
 import { serve, ServerType } from "@hono/node-server";
 import { Context, Hono } from "@hono/hono";
 import * as fs from "@std/fs";
@@ -44,6 +46,7 @@ import * as cheerio from "cheerio";
 import { getSeparateJob, isModelInstalled, isOrtInstalled, isSeparateBusy, startMute, startSeparate } from "./separate.ts";
 
 let httpServer: ServerType;
+let archiveImportBusy = false;
 
 const trashRoot = path.join(tabDir, "deleted");
 function parseTrashName(name: string) {
@@ -248,7 +251,13 @@ export async function main() {
             artist = artist.trim();
 
             const arrayBuffer = await file.arrayBuffer();
-            let id = await createTab(new Uint8Array(arrayBuffer), ext, title, artist, fileName);
+            const bytes=new Uint8Array(arrayBuffer);
+            let decoded;
+            if(form.get("autoMetadata")==="1"){
+                try{({title,artist,decoded}=readScoreMetadata(bytes,fileName))}
+                catch(e){console.warn("Score import rejected",fileName,String(e));throw Error("无法解析谱面，文件可能损坏或格式不兼容")}
+            }
+            let id = await createTab(bytes, ext, title, artist, fileName, decoded);
 
             return c.json({
                 ok: true,
@@ -256,6 +265,45 @@ export async function main() {
             });
         } catch (e) {
             return generalError(c, e);
+        }
+    });
+
+    // Import ordinary ZIP archives without extracting their paths to disk.
+    // NDJSON progress keeps hundreds of scores responsive and allows cancellation.
+    app.post("/api/new-tab/archive", async c => {
+        try { await checkLogin(c); } catch(e) { return generalError(c,e); }
+        if (archiveImportBusy) return c.json({ok:false,msg:"正在导入其他压缩包，请稍候"},409);
+        archiveImportBusy=true;
+        try {
+            const {blob,archive}=await readArchiveUpload(c.req.raw);
+            if(!archive.entries.length)throw Error("ZIP 中未找到支持的谱面文件");
+            let cancelled=false;
+            const iterator=importArchiveScores(blob,archive,()=>cancelled||c.req.raw.signal.aborted);
+            const encoder=new TextEncoder();
+            const stream=new ReadableStream<Uint8Array>({
+                async pull(controller){
+                    try{
+                        const event=await iterator.next();
+                        if(cancelled)return;
+                        if(event.done){archiveImportBusy=false;controller.close();return}
+                        controller.enqueue(encoder.encode(JSON.stringify(event.value)+"\n"));
+                    }catch(error){
+                        archiveImportBusy=false;
+                        if(!cancelled){
+                            controller.enqueue(encoder.encode(JSON.stringify({type:"error",msg:error instanceof Error?error.message:"压缩包导入失败"})+"\n"));
+                            controller.close();
+                        }
+                    }
+                },
+                async cancel(){
+                    cancelled=true;
+                    try{await iterator.return(undefined)}finally{archiveImportBusy=false}
+                }
+            });
+            return new Response(stream,{headers:{"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+        }catch(e){
+            archiveImportBusy=false;
+            return generalError(c,e);
         }
     });
 
@@ -874,6 +922,50 @@ export async function main() {
         }
     });
 
+    app.post("/api/tabs/repair-metadata",async c=>{
+        try{await checkLogin(c);return c.json({ok:true,...await repairLibraryMetadata()});}
+        catch(e){return generalError(c,e)}
+    });
+    app.post("/api/tabs/check-compatibility",async c=>{
+        try{await checkLogin(c);return c.json({ok:true,...await inspectLibraryCompatibility()});}
+        catch(e){return generalError(c,e)}
+    });
+    app.post("/api/tabs/reimport-compatibility",async c=>{
+        try{await checkLogin(c);const body=await c.req.json();return c.json({ok:true,...await reimportCompatibility(body.ids)});}
+        catch(e){return generalError(c,e)}
+    });
+    app.post("/api/tab/:id/reimport-source",async c=>{
+        try{
+            await checkLogin(c);
+            const contentLength=Number(c.req.header("content-length")||0);
+            if(contentLength>129*1024*1024)throw Error("Score is too large");
+            const file=(await c.req.formData()).get("file");
+            if(!(file instanceof File)||file.size>128*1024*1024)throw Error("Invalid score file");
+            const tab=await reimportCompatibilitySource(c.req.param("id"),file.name,new Uint8Array(await file.arrayBuffer()));
+            return c.json({ok:true,tab});
+        }catch(e){return generalError(c,e)}
+    });
+    // Re-read metadata from the original score without touching difficulty,
+    // favorites, backing tracks or score bytes. Explicit user action only.
+    app.post("/api/tab/:id/recover-metadata",async c=>{
+        try{await checkLogin(c);const tab=await recoverScoreMetadata(c.req.param("id"));return c.json({ok:true,tab});}
+        catch(e){return generalError(c,e)}
+    });
+    // Fallback for rolling view when its adapted alphaTab reader cannot decode
+    // a newer GP8 producer. Transfer the current backend's model, not a lossy
+    // GP export. Original GPIF metadata preserves LiveGP's instrument features.
+    app.get("/api/tab/:id/playback-model",async c=>{
+        try{
+            await checkLogin(c);
+            const tab=await getTab(c.req.param("id"));
+            const source=await Deno.readFile(getTabFilePath(tab));
+            const decoded=decodeTabScore(source);
+            const serialized=(model as any).JsonConverter.scoreToJson(decoded.score);
+            if(serialized.length>96*1024*1024)throw Error("Score model exceeds compatibility limit");
+            return c.json({ok:true,score:serialized,xml:decoded.xml??null,title:tab.title,artist:tab.artist});
+        }catch(e){return generalError(c,e)}
+    });
+
     // Serve tab file
     app.get("/api/tab/:id/file", async (c) => {
         try {
@@ -905,6 +997,14 @@ export async function main() {
             // Check if file exists
             if (!await fs.exists(filePath)) {
                 throw new Error("Tab file not found");
+            }
+
+            // Players use a normalized read-only view for nonstandard GP8 XML.
+            // Downloading without playback=1 always returns the original file.
+            if(c.req.query("playback")==="1"&&tab.filename.toLowerCase().endsWith(".gp")){
+                const source=await Deno.readFile(filePath);
+                const prepared=prepareGp8(source,tab.analytics?.gp8CanonicalZip===true);
+                return c.body(prepared.bytes as Uint8Array<ArrayBuffer>,200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"});
             }
 
             // serve the file

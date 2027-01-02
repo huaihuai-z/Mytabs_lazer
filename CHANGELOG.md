@@ -1,5 +1,28 @@
 # Changelog · 更新日志
 
+## 0.71.2 — 2027-01-02
+
+- Upgrade an existing installer-managed Windows installation without replacing the user profile or library; validate the new package first and retain the previous program directory for rollback.
+- Add a library compatibility scan and selected in-place reimport, preserving source files, favorites, manual ratings and attached audio; recover damaged or missing sources by selecting the original score.
+- Check stable GitHub releases from Settings → Maintenance, download the installer and verify SHA-256 before launching the upgrade wizard.
+- Add paired Light (white/violet) and Dark (black/violet, default) themes for library, score and rolling practice, with persistent selection and independent custom skins.
+
+- Import ordinary ZIP archives containing nested Guitar Pro and other supported scores, with content deduplication, bounded extraction, per-score progress and partial-failure handling.
+- Improve Guitar Pro 8 import: preserve Unicode metadata, recognize composer credits when Artist is absent, support nonstandard GPIF encodings and keep original downloads unchanged.
+- Recover existing metadata individually or in bulk; use a backend compatibility model if LiveGP cannot decode the original score. Validate the bundled rolling player's soundfont on Windows builds.
+- Fix GP5 empty voices with beat annotations and optional beam flags in LiveGP; recover reversible UTF-8 mojibake without replacing manually entered artist information.
+
+### 中文
+
+- Windows 安装向导支持覆盖升级，先校验新版再替换程序，保留曲库和个人设置，并留存旧程序目录供回退。
+- 新增曲库兼容性检查、筛选和原位批量重新解析；保留原谱、收藏、手动难度及音频，损坏或缺失文件可重新选择原谱。
+- 设置 → 维护中支持联网检查 GitHub 正式版，下载并校验 SHA-256 后启动安装向导。
+- 增加「亮」白紫色和「暗」黑紫色（默认）配对主题，覆盖选谱、全览和滚动演奏，保留自定义皮肤导入。
+- 桌面导入页支持普通 ZIP 批量导入，自动查找子文件夹中的谱面、内容去重、进度统计及错误隔离。
+- 修复 GP8 导入的 Unicode 信息、作曲者识别和非标准 GPIF 编码，保留原始谱面。
+- 支持单首和批量恢复谱面信息，为滚动演奏增加兼容解码回退，修复 Windows 构建音色库路径。
+- 修复 GP5 含注释空声部的滚动读取错位，支持可逆 UTF-8 乱码恢复，不覆盖手动填写的作者。
+
 ## 0.71.1 — 2027-01-02
 
 - Add ukulele tuning (high/low G, high/low A and baritone DGBE), automatic string identification and custom presets.

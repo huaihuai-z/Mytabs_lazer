@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 [assembly:AssemblyTitle("Mytabs Lazer")]
 [assembly:AssemblyProduct("Mytabs Lazer")]
 [assembly:AssemblyDescription("Mytabs Lazer")]
-[assembly:AssemblyVersion("0.71.1.0")]
+[assembly:AssemblyVersion("0.71.2.0")]
 class Wizard:Form {
  const string Brand="Mytabs Lazer",Exe="Mytabs Lazer.exe";
  const int W=888,H=544;
@@ -109,7 +109,7 @@ class Wizard:Form {
   }
   if(page==1){
    TextAt(g,Titles[1],380,127,450,50,30,White,true);
-   TextAt(g,"安装位置",382,193,240,30,15,White,true);
+   TextAt(g,IsManaged(dest)?"覆盖升级 · 保留曲库":"安装位置",382,193,240,30,15,White,true);
    TextAt(g,"建议预留 500 MB 空间",636,194,235,28,13,Soft);
    Panel(g,new RectangleF(384,231,448,48),14,C("24233d"),hot==2?Purple:Line);
    TextAt(g,PathLabel(dest),395,233,380,44,14,White);
@@ -214,6 +214,23 @@ class Wizard:Form {
  }
  static Stream Resource(string s){return Assembly.GetExecutingAssembly().GetManifestResourceStream(s);}
  static string Hash(Stream s){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(s)).Replace("-","").ToLowerInvariant();}
+ static bool IsManaged(string target){
+  try{
+   string mark=Path.Combine(target,".lazer-package");
+   return Directory.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReparsePoint)==0
+    &&File.Exists(mark)&&System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(mark).Trim(),"^[a-fA-F0-9]{64}$")
+    &&File.Exists(Path.Combine(target,Exe))&&File.Exists(Path.Combine(target,@"resources\backend\mytabs-server.exe"));
+  }catch{return false;}
+ }
+ static void RequireClosed(string target){
+  foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe))){
+   using(p){
+    bool same=false;
+    try{same=String.Equals(p.MainModule.FileName,Path.Combine(target,Exe),StringComparison.OrdinalIgnoreCase);}catch{}
+    if(same)throw new IOException("请退出正在运行的 Mytabs Lazer，再继续升级。");
+   }
+  }
+ }
  static void Install(string target,Action<int,string> show){
   target=Path.GetFullPath(target);
   string parent=Path.GetDirectoryName(target);
@@ -227,14 +244,14 @@ class Wizard:Form {
    using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
     long total=zip.Entries.Sum(x=>x.Length),done=0;
     bool exists=Directory.Exists(target)&&Directory.EnumerateFileSystemEntries(target).Any();
+    if(Directory.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)throw new IOException("请选择实际的本地安装目录。");
     if(exists){
      string mark=Path.Combine(target,".lazer-package");
-     if(!File.Exists(mark)||File.ReadAllText(mark)!=digest)throw new IOException("目标文件夹已有其他文件，请更换安装位置。");
-     foreach(var e in zip.Entries){
-      var f=new FileInfo(Path.Combine(target,e.FullName));
-      if(!f.Exists||f.Length!=e.Length)throw new IOException("已安装的文件不完整，请更换安装位置。");
-     }
-     show(97,"已安装当前版本");return;
+     if(!IsManaged(target))throw new IOException("目标文件夹不是受支持的旧版安装，请选择其他位置。");
+     RequireClosed(target);
+     if(File.ReadAllText(mark).Trim()==digest&&zip.Entries.All(e=>{
+      var f=new FileInfo(Path.Combine(target,e.FullName));return f.Exists&&f.Length==e.Length;
+     })){show(97,"已安装当前版本");return;}
     }
     Directory.CreateDirectory(parent);
     var drive=new DriveInfo(Path.GetPathRoot(target));if(drive.AvailableFreeSpace<total+10485760)throw new IOException("磁盘空间不足，请更换安装位置。");
@@ -264,8 +281,18 @@ class Wizard:Form {
      }
      using(var input=Resource("icon"))using(var output=File.Create(Path.Combine(stage,"Mytabs.ico")))input.CopyTo(output);
      File.WriteAllText(Path.Combine(stage,".lazer-package"),digest);
-     if(Directory.Exists(target))Directory.Delete(target,false);
-     Directory.Move(stage,target);
+     string previous=null;
+     if(exists){
+      RequireClosed(target);
+      if(!IsManaged(target))throw new IOException("安装目录已变化，升级已取消。");
+      previous=Path.Combine(parent,Path.GetFileName(target)+".previous-"+Guid.NewGuid().ToString("N"));
+      Directory.Move(target,previous);
+     }else if(Directory.Exists(target))Directory.Delete(target,false);
+     try{Directory.Move(stage,target);}
+     catch{
+      if(previous!=null&&!Directory.Exists(target))Directory.Move(previous,target);
+      throw;
+     }
     }finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
    }
   }
@@ -277,6 +304,7 @@ class Wizard:Form {
   }
   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
   using(var w=new Wizard()){
+   if(args.Length==2&&args[0]=="--upgrade"&&IsManaged(args[1]))w.dest=Path.GetFullPath(args[1]);
    if(args.Length==2&&args[0]=="--preview"){
     Directory.CreateDirectory(args[1]);w.displayed=w.progress=68;w.status="正在安装播放引擎";w.installed=w.dest;
     for(int i=1;i<4;i++)using(var bmp=new Bitmap(W,H))using(var g=Graphics.FromImage(bmp)){

@@ -29,6 +29,9 @@ try {
 Invoke-Checked node @('--check','desktop/main.js')
 Invoke-Checked node @('--check','desktop/preload.js')
 Invoke-Checked node @('tests/library.mjs')
+Invoke-Checked node @('tests/updater.mjs')
+Invoke-Checked node @('tests/themes.mjs')
+Invoke-Checked node @('tests/archive.mjs')
 Invoke-Checked node @('tests/chord.mjs')
 Invoke-Checked node @('tests/cursor.mjs')
 Invoke-Checked node @('tests/song.mjs')
@@ -45,7 +48,7 @@ Rename-Item -LiteralPath "$dest/electron.exe" -NewName 'Mytabs-lazer.exe'
 New-Item -ItemType Directory -Path "$dest/resources/backend" -Force | Out-Null
 New-Item -ItemType Directory -Path "$dest/resources/app" -Force | Out-Null
 Copy-Item frontend/public/favicon.ico "$dest/resources/app/Mytabs.ico"
-Copy-Item desktop/main.js,desktop/library.js,desktop/preload.js,desktop/package.json -Destination "$dest/resources/app"
+Copy-Item desktop/main.js,desktop/library.js,desktop/preload.js,desktop/updater.js,desktop/package.json -Destination "$dest/resources/app"
 $server="$dest/resources/backend/mytabs-server.exe"
 Invoke-Checked deno @('compile','--frozen','-A','--include','deno.jsonc','--include','dist','--include','extra','--include','backend','--output',$server,'backend/main.ts')
 Invoke-Checked node @('tests/smoke.mjs',$server)

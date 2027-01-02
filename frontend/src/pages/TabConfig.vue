@@ -33,6 +33,7 @@ export default defineComponent({
             separateBusy: false,
             separateJob: null,
             separatePollTimer: null,
+            mobileRuntime: !!window.mytabsMobile,
             difficultyLevels: DIFFICULTY_LEVELS,
             tierLabels: TIER_LABELS,
         };
@@ -90,6 +91,17 @@ export default defineComponent({
             }
         },
 
+        async recoverMetadata(){
+            if(!confirm("从原 GP 文件重新读取标题和作者？这将替换已保存的标题和可识别的作者，不影响难度及音频。"))return;
+            try{
+                const response=await fetch(baseURL+`/api/tab/${this.tabID}/recover-metadata`,{method:"POST",credentials:"include"});
+                await checkFetch(response);
+                const data=await response.json();
+                this.tab.title=data.tab.title;
+                this.tab.artist=data.tab.artist;
+                notify({type:"success",text:"已重读原谱信息"});
+            }catch(e){generalError(e)}
+        },
         async submitInfo() {
             try {
                 const tabID = this.$route.params.id;
@@ -637,6 +649,8 @@ export default defineComponent({
                     <label for="tabArtist" class="form-label">Artist</label>
                     <input type="text" class="form-control" id="tabArtist" v-model="tab.artist">
                 </div>
+
+                <button v-if="!mobileRuntime" type="button" class="btn btn-outline-secondary mb-3" @click="recoverMetadata">重读原谱信息</button>
 
                 <!-- Guitar difficulty (1-15) -->
                 <div class="mb-3">

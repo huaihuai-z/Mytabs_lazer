@@ -1,21 +1,177 @@
-import { isUtf8GP } from "./gpEncoding.mjs";
+import { isUtf8GP, recoverUtf8Mojibake } from "./gpEncoding.mjs";
 import { ANALYTICS_VERSION, scan } from "./scoreAnalyzer.ts";
 import { importer, Settings } from "./alphaTab.core.mjs";
+import {prepareGp8,scoreMetadata} from "./gp8Compat.mjs";
 
-function rate(tab:TabInfo,bytes:Uint8Array){
+export function decodeTabScore(bytes:Uint8Array){
+    const settings=new Settings();
+    if(isUtf8GP(bytes))settings.importer.gp3To5encoding="utf-8";
+    settings.importer.maxDecodingBufferSize=256*1024*1024;
+    const read=(source:Uint8Array)=>(importer as any).ScoreLoader.loadScoreFromBytes(source,settings);
+    const prepared=prepareGp8(bytes);
+    let score,forced=false;
+    try{score=read(prepared.bytes)}catch(error){
+        if(!prepared.xml||prepared.normalized)throw error;
+        const canonical=prepareGp8(bytes,true);
+        score=read(canonical.bytes);forced=canonical.normalized===true;
+    }
+    if(!score?.tracks?.length||!score?.masterBars?.length)throw Error("No playable tracks or bars");
+    return {score,encoding:settings.importer.gp3To5encoding,xml:prepared.xml,forced};
+}
+export function readScoreMetadata(bytes:Uint8Array,filename:string){
+    const decoded=decodeTabScore(bytes);
+    return {...scoreMetadata(decoded.score,filename),decoded};
+}
+export async function recoverScoreMetadata(id:string){
+    return (await updateConfigJSON(id,async cfg=>{
+        const source=await Deno.readFile(getTabFullFilePath(cfg.tab));
+        const {title,artist,decoded}=readScoreMetadata(source,cfg.tab.originalFilename);
+        if(cfg.tab.analytics){cfg.tab.analytics.gpEncoding=decoded.encoding;if(decoded.forced)cfg.tab.analytics.gp8CanonicalZip=true;}
+        cfg.tab.title=title;
+        if(artist)cfg.tab.artist=artist;
+    })).tab;
+}
+const damagedMetadata=(text:string)=>/\uFFFD|[\u0000-\u001F\u007F-\u009F]|[\u00C2\u00C3][\u0080-\u00BF]|\?{3,}/.test(text);
+const metadataCandidate=(text:string)=>!text.trim()||damagedMetadata(text)||!!recoverUtf8Mojibake(text);
+const shouldRepair=(stored:string,decoded:string)=>!!decoded&&!damagedMetadata(decoded)&&stored!==decoded&&(!stored.trim()||recoverUtf8Mojibake(stored)===decoded||damagedMetadata(stored));
+let metadataRepairBusy=false;
+export async function repairLibraryMetadata(){
+    if(metadataRepairBusy)throw Error("Metadata repair already running");
+    metadataRepairBusy=true;
+    let scanned=0,repaired=0,failed=0;
+    try{
+        for(const tab of await getAllTabs()){
+            if(metadataCandidate(tab.artist)||metadataCandidate(tab.title)){
+                scanned++;
+                try{
+                    let changed=false;
+                    await updateConfigJSON(tab.id,async cfg=>{
+                        const current=cfg.tab;
+                        const titleBad=metadataCandidate(current.title);
+                        const artistBad=metadataCandidate(current.artist);
+                        if(!titleBad&&!artistBad)return;
+                        const {title,artist,decoded}=readScoreMetadata(await Deno.readFile(getTabFullFilePath(current)),current.originalFilename);
+                        if(current.analytics){current.analytics.gpEncoding=decoded.encoding;if(decoded.forced)current.analytics.gp8CanonicalZip=true;}
+                        if(titleBad&&shouldRepair(current.title,title)){current.title=title;changed=true}
+                        if(artistBad&&shouldRepair(current.artist,artist)){current.artist=artist;changed=true}
+                    });
+                    if(changed)repaired++;
+                }catch{failed++}
+                await new Promise(r=>setTimeout(r,0));
+            }
+        }
+        return {scanned,repaired,failed};
+    }finally{metadataRepairBusy=false}
+}
+function rate(tab:TabInfo,bytes:Uint8Array,decoded?:ReturnType<typeof decodeTabScore>){
     const manual=tab.ratingSource==="manual"||(!tab.ratingSource&&typeof tab.difficulty==="number");
     tab.ratingSource=manual?"manual":"auto";
     delete tab.analytics;
     if(!manual)delete tab.difficulty;
     try{
-        const settings=new Settings();
-        if(isUtf8GP(bytes))settings.importer.gp3To5encoding="utf-8";
-        if(bytes.byteLength>96*1024*1024)settings.importer.maxDecodingBufferSize=256*1024*1024;
-        const metrics=scan((importer as any).ScoreLoader.loadScoreFromBytes(bytes,settings));
-        tab.analytics={...metrics,gpEncoding:settings.importer.gp3To5encoding};
+        const parsed=decoded??decodeTabScore(bytes);
+        const metrics=scan(parsed.score);
+        tab.analytics={...metrics,gpEncoding:parsed.encoding,compatRevision:COMPAT_REVISION,...(parsed.forced?{gp8CanonicalZip:true}:{})};
         void recordIndex(String(tab.id),metrics);
         if(!manual&&metrics.score.totalNotes)tab.difficulty=metrics.autoDifficulty;
     }catch(error){console.warn("无法解析谱面",tab.id,String(error)); void recordIndex(String(tab.id),null)}
+}
+// Re-evaluate scores analyzed before the GP5/GP8 compatibility fixes. Library
+// repair never deletes the original source, its ID or the attached audio.
+const COMPAT_REVISION=1;
+const MAX_COMPAT_BYTES=128*1024*1024;
+const validCompatId=(id:string)=>/^[a-z0-9_-]{1,100}$/i.test(id)&&id!=="deleted";
+async function checkedFolder(id:string){
+    if(!validCompatId(id))throw Error("Invalid score ID");
+    const folder=path.join(tabDir,id);
+    const stat=await Deno.lstat(folder);
+    if(!stat.isDirectory||stat.isSymlink)throw Error("Invalid score folder");
+    return folder;
+}
+async function compatBytes(tab:TabInfo){
+    await checkedFolder(tab.id);
+    if(!tab.filename||path.basename(tab.filename)!==tab.filename||/[\\/:]/.test(tab.filename)||!supportedFormatList.includes(path.extname(tab.filename).slice(1).toLowerCase()))throw Error("Invalid score filename");
+    const filename=getTabFullFilePath(tab);
+    const stat=await Deno.lstat(filename);
+    if(!stat.isFile||stat.isSymlink||stat.size>MAX_COMPAT_BYTES||stat.size===0)throw Error("Invalid score file");
+    return await Deno.readFile(filename);
+}
+async function inspectCompatibility(tab:TabInfo){
+    const reasons:string[]=[];
+    try{
+        const {title,artist,decoded}=readScoreMetadata(await compatBytes(tab),tab.originalFilename);
+        const metrics=scan(decoded.score);
+        if(shouldRepair(tab.title,title)||shouldRepair(tab.artist,artist))reasons.push("metadata");
+        if(tab.analytics?.schemaVersion!==ANALYTICS_VERSION||tab.analytics?.compatRevision!==COMPAT_REVISION||
+            tab.analytics?.gpEncoding!==decoded.encoding||tab.analytics?.score?.totalNotes!==metrics.score.totalNotes||
+            JSON.stringify(tab.analytics?.tracks?.map((t:any)=>[t.name,t.totalNotes]))!==JSON.stringify(metrics.tracks.map((t:any)=>[t.name,t.totalNotes])))
+            reasons.push("analysis");
+        return {reasons,repairable:true,replaceable:true};
+    }catch{
+        return {reasons:["source"],repairable:false,replaceable:true};
+    }
+}
+let compatibilityBusy=false;
+export async function inspectLibraryCompatibility(){
+    if(compatibilityBusy)throw Error("Compatibility scan already running");
+    compatibilityBusy=true;
+    try{
+        let scanned=0;
+        const issues:{id:string,title:string,artist:string,filename:string,reasons:string[],repairable:boolean,replaceable:boolean}[]=[];
+        for await(const entry of Deno.readDir(tabDir)){
+            if(!entry.isDirectory||!validCompatId(entry.name))continue;
+            scanned++;
+            const cfg=await getConfigJSON(entry.name,true);
+            if(!cfg)issues.push({id:entry.name,title:entry.name,artist:"",filename:"",reasons:["config"],repairable:false,replaceable:false});
+            else{
+                const tab=cfg.tab,result=await inspectCompatibility(tab);
+                if(result.reasons.length)issues.push({id:tab.id,title:tab.title,artist:tab.artist,filename:tab.originalFilename,...result});
+            }
+            await new Promise(r=>setTimeout(r,0));
+        }
+        return {scanned,issues};
+    }finally{compatibilityBusy=false}
+}
+function applyCompatibility(tab:TabInfo,bytes:Uint8Array,metadata:ReturnType<typeof readScoreMetadata>){
+    if(shouldRepair(tab.title,metadata.title))tab.title=metadata.title;
+    if(shouldRepair(tab.artist,metadata.artist))tab.artist=metadata.artist;
+    rate(tab,bytes,metadata.decoded);
+    if(!tab.analytics)throw Error("Score analysis failed");
+}
+export async function reimportCompatibility(ids:string[]){
+    if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>typeof id!=="string"||!validCompatId(id)))throw Error("Invalid selection");
+    if(compatibilityBusy)throw Error("Compatibility scan already running");
+    compatibilityBusy=true;
+    const results:{id:string,ok:boolean}[]=[];
+    try{
+        for(const id of new Set(ids)){
+            try{
+                await checkedFolder(id);
+                await updateConfigJSON(id,async cfg=>{
+                    const bytes=await compatBytes(cfg.tab);
+                    applyCompatibility(cfg.tab,bytes,readScoreMetadata(bytes,cfg.tab.originalFilename));
+                });
+                results.push({id,ok:true});
+            }catch{results.push({id,ok:false})}
+            await new Promise(r=>setTimeout(r,0));
+        }
+        return {results,repaired:results.filter(r=>r.ok).length,failed:results.filter(r=>!r.ok).length};
+    }finally{compatibilityBusy=false}
+}
+export async function reimportCompatibilitySource(id:string,filename:string,bytes:Uint8Array){
+    const folder=await checkedFolder(id);
+    const ext=path.extname(filename).slice(1).toLowerCase();
+    if(!supportedFormatList.includes(ext)||!bytes.length||bytes.length>MAX_COMPAT_BYTES)throw Error("Unsupported or oversized score");
+    const meta=readScoreMetadata(bytes,filename);
+    return (await updateConfigJSON(id,async cfg=>{
+        applyCompatibility(cfg.tab,bytes,meta);
+        // A fresh unique source is written before the atomic config update.
+        // The previous file is deliberately retained even on write failure.
+        const name="tab-reimport-"+crypto.randomUUID()+"."+ext;
+        await Deno.writeFile(path.join(folder,name),bytes,{createNew:true});
+        cfg.tab.filename=name;
+        cfg.tab.originalFilename=path.basename(filename);
+    })).tab;
 }
 /** 统计条四项（全库索引/最大值用） */
 const MAX_FIELDS = ["singleNotes", "chords", "bendHits", "palmMutes"] as const;
@@ -301,7 +457,7 @@ export async function getAllTabs(): Promise<TabInfo[]> {
     return tabs;
 }
 
-export async function createTab(tabFileData: Uint8Array, ext: string, title: string, artist: string, originalFilename: string) {
+export async function createTab(tabFileData: Uint8Array, ext: string, title: string, artist: string, originalFilename: string, decoded?:ReturnType<typeof decodeTabScore>) {
     const id = await getNextTabID();
     const dir = path.join(tabDir, id.toString());
 
@@ -323,7 +479,7 @@ export async function createTab(tabFileData: Uint8Array, ext: string, title: str
         fav: false,
     });
 
-    rate(tab,tabFileData);
+    rate(tab,tabFileData,decoded);
     const info: ConfigJSON = {
         tab,
         audio: [],

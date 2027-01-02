@@ -13,6 +13,7 @@ import { i18n } from "./i18n.ts";
 // CSS
 import "./styles/main.scss";
 import "./styles/osu.scss";
+import "./styles/light-theme.scss";
 
 const app = createApp(App);
 app.use(router);

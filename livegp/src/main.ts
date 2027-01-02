@@ -140,9 +140,16 @@ const stage = new Stage(),
 for (const event of ["selectstart", "dragstart", "copy"])
   vp.addEventListener(event, (e: Event) => e.preventDefault(), true);
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
+function pairedTheme():boolean|null {
+  if(!mytabs)return null;
+  try{
+    const id=JSON.parse(localStorage.getItem("mytabs.skin.v1.score.active")||'"pulse-violet"');
+    return id==="pulse-light"?false:id==="pulse-violet"?true:null;
+  }catch{return true}
+}
 const g = getState("livegp", {
   language: "auto",
-  night: mytabs ? true : systemDark.matches,
+  night: pairedTheme() ?? systemDark.matches,
   followTheme: false,
   paper: "暖白",
   useImage: false,
@@ -187,6 +194,8 @@ const g = getState("livegp", {
 });
 delete g.keepAwake;
 if(mytabs)document.body.classList.add("mytabs-shell");
+const paired=pairedTheme();
+if(paired!==null){g.night=paired;g.followTheme=false}
 if (g.followTheme) g.night = systemDark.matches;
 g.language = preference(g.language);
 // A failed optional translation must not block the score or change the
@@ -482,6 +491,7 @@ const metadata = new WeakMap<object,ReturnType<typeof xmlMeta>>();
 async function parse(bytes, current: () => boolean) {
   const settings = new A.Settings();
   if (isUtf8GP(bytes)) settings.importer.gp3To5encoding = "utf-8";
+  if(mytabs) settings.importer.maxDecodingBufferSize = 256*1024*1024;
   settings.importer.liveGPMetadata = (s, xml) => metadata.set(s,xmlMeta(xml));
   settings.importer.liveGPChunks = await inflateGP(bytes, settings.importer.maxDecodingBufferSize, current);
   if (!current()) return;
@@ -503,21 +513,42 @@ async function openSong(entry, prepared?, importedBytes?: Uint8Array) {
   $("empty").hidden = false;
   $("empty").textContent = msg("正在读取 {0}", entry.name);
   try {
-    const bytes = importedBytes ?? await read(entry);
-    if (token !== session) return;
-    const next = prepared || await parse(bytes, () => token === session);
-    if (token !== session) return;
+    let next=prepared,raw,m;
+    const inspect=(candidate)=>{
+      if(!candidate?.tracks?.length||!candidate?.masterBars?.length)throw Error("No playable tracks or bars");
+      for(const track of candidate.tracks)normalizeKit(track);
+      raw=metadata.get(candidate)??[];
+      m=analyze(candidate,raw);
+      if(!m.tracks.length)throw Error("No playable tracks");
+    };
+    if(!next){
+      try{
+        const bytes=importedBytes ?? await read(entry);
+        if(token!==session)return;
+        next=await parse(bytes,()=>token===session);
+        if(token!==session)return;
+        inspect(next);
+      }catch(error){
+        if(token!==session)return;
+        if(!mytabs||entry.id!==mytabs.entry.id)throw error;
+        console.warn("LiveGP source reader failed; trying MyTabs compatibility model",error);
+        const response=await fetch(mytabs.modelURL,{credentials:"include",cache:"no-store"});
+        if(!response.ok)throw Error("Guitar Pro compatibility decoder: "+response.status,{cause:error});
+        const compatible=await response.json();
+        if(token!==session)return;
+        if(!compatible.ok||typeof compatible.score!=="string")throw Error("Guitar Pro compatibility decoder returned no score",{cause:error});
+        next=A.model.JsonConverter.jsonToScore(compatible.score,new A.Settings());
+        if(compatible.xml)metadata.set(next,xmlMeta(compatible.xml));
+        inspect(next);
+      }
+    }else inspect(next);
+    if(token!==session)return;
     // Let the loading indicator paint and honor another song choice between
     // the GP parser and the more expensive layout / MIDI generation.
     if (!prepared) {
       await ((globalThis as any).scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
       if (token !== session) return;
     }
-    for (const track of next.tracks) normalizeKit(track);
-    const raw = metadata.get(next) ?? [],
-      m = analyze(next, raw);
-    if (!m.tracks.length || !next.masterBars.length)
-      throw Error(msg("没有可用音轨"));
     const def = 0;
     const switching = item && entry.id !== item.id;
     capture = "";
@@ -1560,6 +1591,12 @@ window.addEventListener("pageshow", syncSystemTheme);
 $("theme").onclick = () => {
   g.followTheme = false;
   setNight(!g.night);
+  if(pairedTheme()!==null){
+    try{
+      const id=JSON.stringify(g.night?"pulse-violet":"pulse-light");
+      for(const kind of ["browse","score"])localStorage.setItem("mytabs.skin.v1."+kind+".active",id);
+    }catch{}
+  }
   persist();
 };
 $("layout").onclick = () => {

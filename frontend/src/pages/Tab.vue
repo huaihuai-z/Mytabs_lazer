@@ -1180,7 +1180,7 @@ export default defineComponent({
         },
 
         getFileURL(tempToken) {
-            return baseURL + `/api/tab/${this.tabID}/file?tempToken=${tempToken}`;
+            return baseURL + `/api/tab/${this.tabID}/file?tempToken=${tempToken}&playback=1`;
         },
 
         async getTempToken() {

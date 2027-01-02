@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
-  SKIN_KIND_LABEL, SKIN_DEFAULT_ID, activeSkin, skinsFor, setActiveSkin,
+  SKIN_KIND_LABEL, SKIN_DEFAULT_ID, LIGHT_SKIN_ID,activeSkin, skinsFor, setActiveSkin,setBuiltinTheme,
   importSkinFile, removeCustomSkin, exportSkinText, fullPalette, skinState, type SkinKind,
 } from "../skins";
 
@@ -24,7 +24,8 @@ function say(message: string, error = false) {
 }
 
 function choose(id: string) {
-  setActiveSkin(props.kind, id);
+  if(id===LIGHT_SKIN_ID||id===SKIN_DEFAULT_ID[props.kind])setBuiltinTheme(id,props.kind);
+  else setActiveSkin(props.kind, id);
   const skin = activeSkin(props.kind);
   say(`已应用「${skin.name}」`);
 }

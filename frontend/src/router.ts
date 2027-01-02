@@ -10,6 +10,7 @@ import Settings from "./pages/Settings.vue";
 import TabNew from "./pages/TabNew.vue";
 
 import {session,status,playerModule as Tab} from "./pages/pulse.ts";
+import {applySkinToDocument} from "./skins";
 const TabEditor = () => import("./pages/TabEditor.vue");
 
 const routes: RouteRecordRaw[] = [
@@ -87,6 +88,9 @@ export const router = createRouter({
     linkActiveClass: "active",
     history: createWebHistory(),
     routes,
+});
+router.afterEach((to,_from,failure)=>{
+    if(!failure)applySkinToDocument(to.name==="tab"?"score":"browse");
 });
 
 // Demo mode navigation guard
