@@ -4,7 +4,7 @@ root=Path(sys.argv[1]).resolve()
 files=sorted(p for p in root.rglob('*') if p.is_file())
 assert (root/'resources/backend/mytabs-server.exe').is_file()
 assert (root/'Mytabs-lazer.exe').is_file()
-assert (root/'resources/collection').is_dir()
+assert not (root/'resources/collection').exists() or (root/'resources/collection').is_dir()
 with zipfile.ZipFile('lazer.zip','w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
  for p in files:
   n=p.relative_to(root).as_posix()

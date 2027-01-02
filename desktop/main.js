@@ -313,6 +313,15 @@ app.whenReady().then(async () => {
         return win.isFullScreen();
     });
     win.once("closed",()=>ipcMain.removeHandler("pulse:display"));
+    ipcMain.handle("mytabs:open-data-folder", async event => {
+        if (win.isDestroyed() || event.sender !== win.webContents ||
+            event.senderFrame !== win.webContents.mainFrame ||
+            new URL(event.senderFrame.url).origin !== BASE) throw Error("无效窗口");
+        const error = await shell.openPath(path.join(app.getPath("userData"), "data"));
+        if (error) throw Error(error);
+        return true;
+    });
+    win.once("closed",()=>ipcMain.removeHandler("mytabs:open-data-folder"));
     win.webContents.on("will-navigate",(event,url)=>{
         if(new URL(url).origin!==BASE)event.preventDefault();
     });

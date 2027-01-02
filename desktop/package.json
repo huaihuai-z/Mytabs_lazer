@@ -2,6 +2,6 @@
   "name": "mytabs-lazer",
   "productName": "Mytabs-lazer",
   "private": true,
-  "version": "0.71.0",
+  "version": "0.71.1",
   "main": "main.js"
 }

@@ -15,6 +15,6 @@ export const SettingSchema = z.object({
     showKeySignature: z.boolean().default(false),
     scale: z.number().min(0.1).default(1),
     toolbarAutoHide: z.boolean().default(false),
-    preferredInstrument: z.enum(["none", "bass", "guitar"]).default("none"),
+    preferredInstrument: z.enum(["none", "bass", "guitar", "ukulele"]).default("none"),
 });
 export type Setting = z.infer<typeof SettingSchema>;

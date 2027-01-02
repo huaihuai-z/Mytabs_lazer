@@ -2,7 +2,7 @@
 
 Read Guitar Pro tabs, write guitar parts and practise tricky passages on Windows x64. Your scores, drafts and practice settings stay on your computer.
 
-[中文介绍](#中文介绍) · [Windows builds](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [What's new in 0.71.0](CHANGELOG.md)
+[中文介绍](#中文介绍) · [Windows builds](https://github.com/huaihuai-z/Mytabs_lazer/actions/workflows/windows.yml) · [Releases](https://github.com/huaihuai-z/Mytabs_lazer/releases) · [What's new in 0.71.1](CHANGELOG.md)
 
 ## Follow the solo in the full score
 
@@ -16,7 +16,7 @@ Read Guitar Pro tabs, write guitar parts and practise tricky passages on Windows
 
 <sub>Soothsayer · Watch the opening arpeggios on the fretboard and preview the next chord on the right.<br>《Soothsayer》前奏分解和弦。横向跟谱时，指板实时显示落指位置，右下角预告下一和弦。</sub>
 
-Switch between the full score and LiveGP scrolling view without losing your place. Open the [section navigator](docs/media/sections.webp) to jump to a passage, loop it or add a marker. Slow down playback, align local audio or select a drum part to see individual hits light up.
+Switch between the full score and LiveGP scrolling view without losing your place. Ukulele GP scores preserve the four-string tuning in playback, the fretboard and chord preview. Create a blank ukulele score from the composition workspace. Open the [section navigator](docs/media/sections.webp) to jump to a passage, loop it or add a marker. Slow down playback, align local audio or select a drum part to see individual hits light up.
 
 ## From chords to a playable draft
 
@@ -34,7 +34,7 @@ Select a note on the full score to edit its bar. Each grid cell spans half a bea
 
 Open the tuner from the top bar or score view. It supports:
 
-- 4–5 string basses and 6–8 string guitars.
+- 4-string ukuleles, 4–5 string basses and 6–8 string guitars. Ukulele presets include high G, low G, high/low A and baritone DGBE.
 - Standard, Drop, Open and DADGAD tunings, as available for each instrument. Create and save custom tunings or load the current score's tuning.
 - Built-in microphone or USB audio interface inputs, with input channel selection when available.
 - Automatic string detection, manual string lock, reference tones and adjustable A4 calibration (420–460 Hz).
@@ -65,7 +65,8 @@ Mytabs Lazer 是 Windows x64 桌面吉他谱工具。可以在整张谱上写弹
 
 - **弹唱工作台** · 点击六线谱上的音符定位小节，选择分解或扫弦伴奏，再逐格加入击弦、勾弦和滑音。每格半拍，空格播放或暂停，Delete 清空选中格。草稿与正式播放使用同一合成器，编辑后会短暂重新制谱。
 - **滚动练习** · 全览下按住 Ctrl 滚动滚轮缩放。切换至 LiveGP 时保留位置。点击「章节」跳转或循环段落。原谱没有标记时，可输入起始小节手动添加。指板右侧预告下一和弦，切到鼓轨可查看击打高亮。
-- **调音器** · 在顶栏或谱面内打开，支持 4、5 弦贝斯和 6、7、8 弦吉他，提供标准、Drop、开放式及 DADGAD 等调弦预设（随乐器类型而异），可保存自定义方案或载入当前分谱的调弦。通过电脑内置麦克风或 USB 声卡收音，支持声道选择、自动识弦、手动锁弦、音分显示、参考音与 A4 基准音调整（420–460 Hz）。音高分析在本机完成，不录制、不上传。
+- **调音器** · 在顶栏或谱面内打开，支持 4 弦尤克里里、4、5 弦贝斯和 6、7、8 弦吉他（尤克里里含 High G、Low G、High/Low A、Baritone DGBE），提供标准、Drop、开放式及 DADGAD 等调弦预设（随乐器类型而异），可保存自定义方案或载入当前分谱的调弦。通过电脑内置麦克风或 USB 声卡收音，支持声道选择、自动识弦、手动锁弦、音分显示、参考音与 A4 基准音调整（420–460 Hz）。音高分析在本机完成，不录制、不上传。
+- **尤克里里谱** · 导入四弦 GP 谱时保留原调弦，全览和 LiveGP 支持播放与和弦预告。创作工作台可新建空白尤克里里谱。尤克里里暂用通用难度估分，不套用吉他基准。
 - **曲库** · 导入时参考同档曲目微调难度，或恢复自动评分。
 
 ### 安装与数据

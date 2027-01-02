@@ -1,10 +1,11 @@
+import { isUkuleleTrack } from "../../backend/instruments.mjs";
 import { identify, fingerboard } from "../../frontend/src/components/chord.mjs";
 import { fingerings, lastAt } from "./music";
 import { projectEvents } from "./performance";
 
 function eligible(t) {
   return t.strings && t.staff.tuning.length >= 4 && t.staff.tuning.length <= 8 &&
-    (t.program >= 24 && t.program <= 39 || t.beats.some(({b})=>b.chord?.name && b.notes.some(n=>n.string>0)) || /guitar|bass|吉他|贝[司斯]|ギター|ベース/i.test(t.t.name));
+    (isUkuleleTrack(t.t) || t.program >= 24 && t.program <= 39 || t.beats.some(({b})=>b.chord?.name && b.notes.some(n=>n.string>0)) || /guitar|bass|吉他|贝[司斯]|ギター|ベース/i.test(t.t.name));
 }
 
 function eventsFor(t, voice) {

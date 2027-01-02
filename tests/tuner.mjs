@@ -38,5 +38,17 @@ for(const [id,{standard}] of Object.entries(instruments)){
         p.notes.forEach((n,i)=>assert.equal(closest(frequency(n,432),p.notes,432),i));
     }
 }
+// Ukulele pitch order and score detection: fourth string can be higher than third.
+const uke=presets("u4");
+assert.deepEqual(uke.map(p=>p.notes),[[67,60,64,69],[55,60,64,69],[69,62,66,71],[57,62,66,71],[50,55,59,64]]);
+for(const p of uke){
+    const staff={stringTuning:{tunings:p.notes.slice().reverse()}};
+    assert.deepEqual(fromTrack({staves:[staff]}),{instrument:"u4",notes:p.notes,capo:0});
+    // Manual/automatic target selection must retain physical string numbering.
+    p.notes.forEach((n,i)=>assert.equal(closest(frequency(n),p.notes,440),i));
+}
+const customUke=[65,58,62,67];
+assert.equal(fromTrack({name:"Custom ukulele",staves:[{stringTuning:{tunings:customUke.slice().reverse()}}]}).instrument,"u4");
+assert.equal(fromTrack({name:"Bass",staves:[{stringTuning:{tunings:[69,64,60,67]}}]}).instrument,"b4");
 assert.equal(fromTrack({staves:[{isPercussion:true}]}),null);
 console.log('PASS simulated pitches',count,'max error',maxError.toFixed(3),'cents');

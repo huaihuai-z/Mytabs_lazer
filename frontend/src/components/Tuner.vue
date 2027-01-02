@@ -14,7 +14,7 @@ const banks=computed(()=>[
     ...presets(instrument.value),
     ...custom.value.filter(x=>x.instrument===instrument.value)
 ]);
-const current=ref(score?"当前分谱":banks.value.some(x=>x.name===prefs.preset)?prefs.preset:"标准调弦");
+const current=ref(score?"当前分谱":banks.value.some(x=>x.name===prefs.preset)?prefs.preset:banks.value[0].name);
 const notes=ref([...banks.value.find(x=>x.name===current.value).notes]);
 const locked=ref(-1),focus=ref(0),name=ref(""),saving=ref(false),warning=ref("");
 const inputs=ref([]),device=ref(prefs.device||""),channel=ref("auto"),channels=ref(0);
@@ -169,7 +169,7 @@ onBeforeUnmount(close);onDeactivated(close);
 <Teleport to="body">
 <dialog ref="dialog" aria-label="调音器" @keydown.stop @cancel.prevent="close" @click.self="close">
 <article>
-<header><h2>调音器</h2><span>空弦调音　/　低音弦 → 高音弦</span><button aria-label="关闭调音器" @click="close">×</button></header>
+<header><h2>调音器</h2><span>空弦调音　/　末弦 → 第一弦</span><button aria-label="关闭调音器" @click="close">×</button></header>
 <div class="top">
 <label>乐器<select aria-label="乐器类型" :value="instrument" @change="setInstrument($event.target.value)"><option v-for="(inst,id) in instruments" :key="id" :value="id">{{inst.label}}</option></select></label>
 <label>调弦方案<select aria-label="调弦方案" :value="current" @change="loadPreset($event.target.value)"><option v-if="!current" value="" disabled>自定义</option><option v-for="b in banks" :key="b.name">{{b.name}}</option></select></label>

@@ -134,6 +134,7 @@ import sanitize from "sanitize-filename";
 import { supportedAudioFormatList, supportedFormatList } from "./common.ts";
 
 const updateQueues = new Map<string, Promise<ConfigJSON>>();
+const listCache = new Map<string, { stamp: string; tab: TabInfo }>();
 
 /**
  * Get the config.json path for a tab
@@ -234,34 +235,69 @@ export async function getConfigJSON(id: string, excludeAudio = false): Promise<C
 
 /**
  * Write the full config.json file
- * Directly overwrites existing file, you should use updateConfigJSON for safe updates
+ * Atomically publishes a new config; use updateConfigJSON to serialize changes.
  */
 async function writeConfigJSON(id: string, config: ConfigJSON): Promise<void> {
     const configPath = getConfigJSONPath(id);
-    await Deno.writeTextFile(configPath, JSON.stringify(config, null, 2));
+    const temporary = configPath + "." + crypto.randomUUID() + ".tmp";
+    // Publishing atomically prevents a concurrent listing from parsing a
+    // partially written config and accidentally replacing its metadata.
+    try {
+        await Deno.writeTextFile(temporary, JSON.stringify(config, null, 2));
+        await Deno.rename(temporary, configPath);
+    } finally {
+        listCache.delete(id);
+        try { await Deno.remove(temporary); } catch (e) { if (!(e instanceof Deno.errors.NotFound)) console.warn(e); }
+    }
+}
+
+async function configStamp(id: string): Promise<string | null> {
+    try {
+        const stat = await Deno.stat(getConfigJSONPath(id));
+        return stat.isFile && stat.mtime
+            ? [stat.mtime.getTime(), stat.ctime?.getTime() ?? 0, stat.size, stat.ino ?? 0].join(":")
+            : null;
+    } catch (e) {
+        if (e instanceof Deno.errors.NotFound) return null;
+        throw e;
+    }
+}
+
+async function getListedTab(id: string): Promise<TabInfo | null> {
+    const before = await configStamp(id);
+    const cached = listCache.get(id);
+    if (before !== null && cached?.stamp === before) return cached.tab;
+    try {
+        const tab = await getOrCreateTab(id);
+        const after = await configStamp(id);
+        // Only cache a stable snapshot. Missing configs may be migrated on
+        // first access, and are cached once the new config is on disk.
+        if (tab && after !== null && (before === null || before === after)) {
+            listCache.set(id, { stamp: after, tab });
+        } else listCache.delete(id);
+        return tab;
+    } catch (e) {
+        listCache.delete(id);
+        if (e instanceof Deno.errors.NotFound) return null; // deleted during scan
+        throw e;
+    }
 }
 
 export async function getAllTabs(): Promise<TabInfo[]> {
-    const tabs: TabInfo[] = [];
-
-    // Scan the tabs folder
+    const ids: string[] = [];
     for await (const entry of Deno.readDir(tabDir)) {
-        // Only process directories, ignore "deleted" folder
-        if (!entry.isDirectory || entry.name === "deleted") {
-            continue;
-        }
-
-        const id = entry.name;
-        const tab = await getOrCreateTab(id);
-
-        if (tab) {
-            tabs.push(tab);
-        }
+        if (entry.isDirectory && entry.name !== "deleted") ids.push(entry.name);
     }
-
-    // Sort by createdAt (newest first)
+    const present = new Set(ids);
+    for (const id of listCache.keys()) if (!present.has(id)) listCache.delete(id);
+    const tabs: TabInfo[] = [];
+    // Bound I/O concurrency: a warm list only stats each config; don't open
+    // and re-parse all of the analytics JSON on every library refresh.
+    for (let offset = 0; offset < ids.length; offset += 64) {
+        const batch = await Promise.all(ids.slice(offset, offset + 64).map(getListedTab));
+        for (const tab of batch) if (tab) tabs.push(tab);
+    }
     tabs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
     return tabs;
 }
 
@@ -647,6 +683,7 @@ export async function deleteTab(id: string) {
     const newPath = path.join(tabDir, "deleted", id + "-" + Date.now().toString());
     await fs.ensureDir(path.join(tabDir, "deleted"));
     await Deno.rename(oldPath, newPath);
+    listCache.delete(id);
 }
 
 export async function addAudio(tab: TabInfo, audioFileData: Uint8Array, originalFilename: string) {
@@ -696,7 +733,7 @@ export async function removeAudio(tab: TabInfo, filename: string) {
 
 export async function updateConfigJSON(id: string, callback: (config: ConfigJSON) => Promise<void>) {
     const queue = updateQueues.get(id) || Promise.resolve();
-    const newQueue = queue.then(async () => {
+    const newQueue = queue.catch(() => undefined).then(async () => {
         const config = await getConfigJSON(id, true);
         if (!config) {
             throw new Error("Tab not found");
@@ -706,6 +743,10 @@ export async function updateConfigJSON(id: string, callback: (config: ConfigJSON
         return config;
     });
     updateQueues.set(id, newQueue);
+    const cleanup = () => {
+        if (updateQueues.get(id) === newQueue) updateQueues.delete(id);
+    };
+    void newQueue.then(cleanup, cleanup);
     return newQueue;
 }
 

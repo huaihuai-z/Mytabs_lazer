@@ -6,6 +6,7 @@ import { UntarStream } from "@std/tar";
 import * as path from "@std/path";
 import { dataDir } from "./util.ts";
 import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 const ortVersion = "1.27.0";
 
@@ -32,7 +33,7 @@ const commonTarballURL = `https://registry.npmjs.org/onnxruntime-common/-/onnxru
 
 /** Whether the ONNX Runtime package is installed in the data dir. */
 export function isOrtInstalled(): boolean {
-    return fsExists(mainJS);
+    return fsExists(mainJS) && fsExists(path.join(commonDir, "package.json"));
 }
 
 function fsExists(p: string): boolean {
@@ -114,7 +115,25 @@ interface DownloadProgress {
 export async function installOrt(onProgress?: (p: DownloadProgress) => void): Promise<void> {
     await downloadAndExtract(ortTarballURL, ortDir, "onnxruntime-node", onProgress);
     await downloadAndExtract(commonTarballURL, ortDir, "onnxruntime-common", onProgress);
-    Deno.writeTextFileSync(path.join(pkgDir, loaderFile), loaderContent);
+    await Deno.writeTextFile(path.join(pkgDir, loaderFile), loaderContent);
+}
+
+/** Resolve a regular tar entry without allowing traversal (including Windows
+ * drive letters, UNC paths, alternate data streams and trailing dot/space aliases). */
+export function safeTarTarget(outDir: string, entryPath: string): string | null {
+    const rel = entryPath.replace(/^package\//, "");
+    if (!rel || /[\x00\\:]/.test(rel) || path.isAbsolute(rel) || rel.startsWith("/")) return null;
+    const parts = rel.split("/");
+    if (parts.some(part => !part || part === "." || part === ".." || /[. ]$/.test(part))) return null;
+    const root = path.resolve(outDir);
+    const out = path.resolve(root, ...parts);
+    return out.startsWith(root + path.SEPARATOR) ? out : null;
+}
+
+export function verifyTarballIntegrity(bytes: Uint8Array, integrity: string): void {
+    if (!/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(integrity)) throw new Error("Missing valid npm SHA-512 integrity");
+    const actual = "sha512-" + createHash("sha512").update(bytes).digest("base64");
+    if (actual !== integrity) throw new Error("npm tarball SHA-512 mismatch");
 }
 
 async function downloadAndExtract(
@@ -123,49 +142,69 @@ async function downloadAndExtract(
     pkgName: string,
     onProgress?: (p: DownloadProgress) => void,
 ): Promise<void> {
+    // Verify the exact version's registry integrity, not an unverified guess.
+    // The registry metadata and tarball are served over HTTPS; this detects
+    // corruption and inconsistent responses but is not an independently pinned digest.
+    const manifestRes = await fetch(`https://registry.npmjs.org/${pkgName}/${ortVersion}`);
+    if (!manifestRes.ok) throw new Error("Failed to obtain npm package integrity: " + pkgName);
+    const manifest = await manifestRes.json();
+    if (manifest.version !== ortVersion || manifest.dist?.tarball !== url || typeof manifest.dist.integrity !== "string")
+        throw new Error("Unexpected npm package metadata: " + pkgName);
     const res = await fetch(url);
-    if (!res.ok || !res.body) {
-        throw new Error(`Failed to download ${pkgName}: HTTP ${res.status}`);
-    }
-    const total = parseInt(res.headers.get("content-length") || "0", 10) || 0;
+    if (!res.ok || !res.body) throw new Error(`Failed to download ${pkgName}: HTTP ${res.status}`);
+    const total = Number(res.headers.get("content-length")) || 0;
     let downloaded = 0;
-
     const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-            break;
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+                chunks.push(value);
+                downloaded += value.length;
+                if (total && downloaded > total) throw new Error("npm tarball exceeds declared length");
+                onProgress?.({ current: downloaded, total });
+            }
         }
-        if (value) {
-            chunks.push(value);
-            downloaded += value.length;
-            onProgress?.({
-                current: downloaded,
-                total,
-            });
-        }
-    }
+    } finally { reader.releaseLock(); }
+    if (total && downloaded !== total) throw new Error("Incomplete npm tarball download");
     const bytes = new Uint8Array(downloaded);
     let offset = 0;
-    for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.length;
-    }
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    verifyTarballIntegrity(bytes, manifest.dist.integrity);
 
-    // Extract (npm tarballs prefix every entry with "package/")
-    const outDir = path.join(targetDir, "node_modules", pkgName);
-    const stream = new Blob([bytes]).stream()
-        .pipeThrough(new DecompressionStream("gzip"))
-        .pipeThrough(new UntarStream());
-    for await (const entry of stream) {
-        if (!entry.readable) {
-            // Directories / symlinks; only regular files are needed
-            continue;
+    // Extract to a new directory: a corrupt tar never becomes an installed package.
+    const modules = path.join(targetDir, "node_modules");
+    await Deno.mkdir(modules, { recursive: true });
+    const outDir = path.join(modules, pkgName);
+    const staging = await Deno.makeTempDir({ dir: modules, prefix: ".ort-" });
+    let backup: string | undefined;
+    try {
+        const stream = new Blob([bytes]).stream()
+            .pipeThrough(new DecompressionStream("gzip"))
+            .pipeThrough(new UntarStream());
+        for await (const entry of stream) {
+            if (!entry.readable) continue; // directory/symlink entries never create files
+            const out = safeTarTarget(staging, entry.path);
+            if (!out) throw new Error("Unsafe tar entry: " + entry.path);
+            await Deno.mkdir(path.dirname(out), { recursive: true });
+            const file = await Deno.create(out);
+            try { await entry.readable.pipeTo(file.writable); }
+            finally { try { file.close(); } catch { /* pipeTo closes on completion */ } }
         }
-        const rel = entry.path.replace(/^package\//, "");
-        const out = path.join(outDir, rel);
-        await Deno.mkdir(path.dirname(out), { recursive: true });
-        await entry.readable.pipeTo((await Deno.create(out)).writable);
+        if (!fsExists(path.join(staging, "package.json"))) throw new Error("npm package.json missing");
+        if (fsExists(outDir)) {
+            backup = path.join(modules, ".ort-backup-" + crypto.randomUUID());
+            await Deno.rename(outDir, backup);
+        }
+        try { await Deno.rename(staging, outDir); }
+        catch (e) {
+            if (backup) { await Deno.rename(backup, outDir); backup = undefined; }
+            throw e;
+        }
+        if (backup) await Deno.remove(backup, { recursive: true });
+    } finally {
+        if (fsExists(staging)) await Deno.remove(staging, { recursive: true });
     }
 }

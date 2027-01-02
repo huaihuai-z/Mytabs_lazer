@@ -22,6 +22,7 @@ export default defineComponent({
             // Score / editor state
             alphaTex: "",
             savedAlphaTex: "",
+            historyValue: "", undoStack: [], redoStack: [], saveInFlight: false,
             roundTripSafe: false,
             roundTripError: "",
             parseError: "",
@@ -52,17 +53,17 @@ export default defineComponent({
         statusText() {
             switch (this.saveState) {
                 case "dirty":
-                    return "Unsaved changes";
+                    return "未保存的修改";
                 case "saving":
-                    return "Saving...";
+                    return "正在保存…";
                 case "saved":
-                    return this.lastSavedAt ? `Saved ${this.lastSavedAt}` : "Saved";
+                    return this.lastSavedAt ? `已保存 ${this.lastSavedAt}` : "已保存";
                 case "error":
-                    return "Save failed";
+                    return "保存失败";
                 case "conflict":
-                    return "Conflict - file changed on disk";
+                    return "磁盘文件已更改，请重新载入";
                 default:
-                    return "No changes";
+                    return "无修改";
             }
         },
         statusClass() {
@@ -89,7 +90,15 @@ export default defineComponent({
             generalError(e);
         }
     },
+    beforeRouteLeave() {
+        if (this.saveInFlight) {
+            notify({type:"warning",text:"正在保存，请稍候再离开。"});
+            return false;
+        }
+        return !this.dirty || confirm("有未保存的谱面修改，仍要离开吗？");
+    },
     beforeUnmount() {
+        this._editorDisposed = true;
         this.clearTimers();
         this.destroyPreview();
     },
@@ -142,7 +151,7 @@ export default defineComponent({
                 credentials: "include",
             });
             if (!fileRes.ok) {
-                throw new Error("Failed to load the tab file (HTTP " + fileRes.status + ")");
+                throw new Error("无法载入谱面文件（HTTP " + fileRes.status + "）");
             }
             const data = new Uint8Array(await fileRes.arrayBuffer());
 
@@ -157,7 +166,7 @@ export default defineComponent({
                 tex = new alphaTab.exporter.AlphaTexExporter().exportToString(score);
             } catch (e) {
                 this.roundTripSafe = false;
-                this.roundTripError = "Failed to convert this file to the editor format: " + (e.message || e);
+                this.roundTripError = "无法转换为编辑格式：" + (e.message || e);
             }
 
             if (tex) {
@@ -166,6 +175,9 @@ export default defineComponent({
 
             this.alphaTex = tex;
             this.savedAlphaTex = tex;
+            this.historyValue = tex;
+            this.undoStack = [];
+            this.redoStack = [];
             this.parseError = "";
             this.dirty = false;
             this.saveState = "idle";
@@ -188,9 +200,8 @@ export default defineComponent({
                 if (after.tracks !== this.stats.tracks || after.beats !== this.stats.beats || after.notes !== this.stats.notes) {
                     this.roundTripSafe = false;
                     this.roundTripError =
-                        `Round-trip check failed: original has ${this.stats.tracks} tracks / ${this.stats.beats} beats / ${this.stats.notes} notes, ` +
-                        `but the editor format only keeps ${after.tracks} / ${after.beats} / ${after.notes}. ` +
-                        `Editing in-app could lose content, so it is disabled for this file.`;
+                        `往返检查失败：原谱 ${this.stats.tracks} 个声部 / ${this.stats.beats} 拍 / ${this.stats.notes} 个音符，` +
+                        `编辑格式仅保留 ${after.tracks} / ${after.beats} / ${after.notes}。为避免内容丢失，已禁止应用内编辑。`;
                     return;
                 }
 
@@ -198,7 +209,7 @@ export default defineComponent({
                 this.roundTripError = "";
             } catch (e) {
                 this.roundTripSafe = false;
-                this.roundTripError = "This file cannot be represented in the editor format (" + (e.message || e) + ").";
+                this.roundTripError = "此谱面无法用编辑格式完整表示（" + (e.message || e) + "）。";
             }
         },
 
@@ -256,7 +267,7 @@ export default defineComponent({
                 this.playing = e.state === alphaTab.synth.PlayerState.Playing;
             });
             this.previewApi.error.on((e) => {
-                notify({ text: "Preview error: " + (e.message || e), type: "error" });
+                notify({ text: "预览错误：" + (e.message || e), type: "error" });
             });
 
             // AlphaTab measures the container width on the next animation frame
@@ -281,16 +292,17 @@ export default defineComponent({
             }
         },
 
-        onInput() {
+        onInput(record = true) {
+            if (record !== false && this.alphaTex !== this.historyValue) {
+                this.undoStack.push(this.historyValue);
+                if (this.undoStack.length > 50) this.undoStack.shift();
+                this.redoStack = [];
+            }
+            this.historyValue = this.alphaTex;
             this.dirty = this.alphaTex !== this.savedAlphaTex;
             this.parseError = "";
 
-            if (this.saveState === "saved" || this.saveState === "error" || this.saveState === "conflict") {
-                this.saveState = "idle";
-            }
-            if (this.dirty) {
-                this.saveState = "dirty";
-            }
+            if (!this.saveInFlight) this.saveState = this.dirty ? "dirty" : "idle";
 
             if (this.previewTimer) {
                 clearTimeout(this.previewTimer);
@@ -302,6 +314,16 @@ export default defineComponent({
             }
             this.saveTimer = setTimeout(this.saveNow, AUTOSAVE_DELAY);
         },
+
+        applyHistory(from, to) {
+            if (!this.canEdit || !from.length) return;
+            to.push(this.alphaTex);
+            if (to.length > 50) to.shift();
+            this.alphaTex = from.pop();
+            this.onInput(false);
+        },
+        undoEdit() { this.applyHistory(this.undoStack, this.redoStack); },
+        redoEdit() { this.applyHistory(this.redoStack, this.undoStack); },
 
         /**
          * Parse the current editor content and re-render the preview.
@@ -333,14 +355,15 @@ export default defineComponent({
          * upload it to the server, which writes it atomically.
          */
         async saveNow() {
-            if (!this.dirty || this.saveState === "saving") {
+            if (!this.dirty || this.saveInFlight) {
                 return;
             }
             if (!this.canEdit) {
-                notify({ text: "This file cannot be edited in-app", type: "error" });
+                notify({ text: "此谱面不支持应用内编辑", type: "error" });
                 return;
             }
 
+            const snapshot = this.alphaTex;
             let data;
             try {
                 const score = this.parseCurrent();
@@ -348,10 +371,11 @@ export default defineComponent({
             } catch (e) {
                 this.saveState = "error";
                 this.saveMessage = e.message || String(e);
-                notify({ text: "Cannot save: " + this.saveMessage, type: "error" });
+                notify({ text: "无法保存：" + this.saveMessage, type: "error" });
                 return;
             }
 
+            this.saveInFlight = true;
             this.saveState = "saving";
             try {
                 const res = await fetch(baseURL + `/api/tab/${this.tabID}/save?ext=gp&modified=${this.fileModified}`, {
@@ -366,8 +390,8 @@ export default defineComponent({
                 if (res.status === 409) {
                     const body = await res.json().catch(() => ({}));
                     this.saveState = "conflict";
-                    this.saveMessage = body.msg || "The file was changed on disk";
-                    notify({ text: this.saveMessage + " Please reload.", type: "error" });
+                    this.saveMessage = body.msg || "磁盘上的谱面已更改";
+                    notify({ text: this.saveMessage + " 请重新载入。", type: "error" });
                     return;
                 }
 
@@ -375,27 +399,36 @@ export default defineComponent({
                 const result = await res.json();
 
                 this.fileModified = result.modified;
-                this.savedAlphaTex = this.alphaTex;
-                this.dirty = false;
-                this.saveState = "saved";
+                this.savedAlphaTex = snapshot;
+                this.dirty = this.alphaTex !== snapshot;
+                this.saveState = this.dirty ? "dirty" : "saved";
+                if (result.filename) this.tab.filename = result.filename;
                 this.lastSavedAt = this.formatTime(new Date());
                 this.saveMessage = "";
 
                 if (result.converted) {
                     notify({
-                        text: `Saved. The file was converted to Guitar Pro 7 (.gp); the previous version is kept in the versions/ folder.`,
+                        text: "已保存。文件已转换为 Guitar Pro 7 (.gp)，旧版本保存在 versions/ 目录。",
                         type: "success",
                     });
                 }
             } catch (e) {
                 this.saveState = "error";
                 this.saveMessage = e.message || String(e);
-                notify({ text: "Save failed: " + this.saveMessage, type: "error" });
+                notify({ text: "保存失败：" + this.saveMessage, type: "error" });
+            } finally {
+                this.saveInFlight = false;
+                // Edits made while the request was in flight are not the saved snapshot.
+                if (!this._editorDisposed && this.dirty && this.saveState === "dirty") {
+                    clearTimeout(this.saveTimer);
+                    this.saveTimer = setTimeout(this.saveNow, AUTOSAVE_DELAY);
+                }
             }
         },
 
         async reloadFromDisk() {
-            if (this.dirty && !confirm("Discard unsaved changes and reload the file from disk?")) {
+            if (this.saveInFlight) return;
+            if (this.dirty && !confirm("放弃未保存的修改并重新载入谱面？")) {
                 return;
             }
             this.clearTimers();
@@ -403,16 +436,21 @@ export default defineComponent({
                 await this.loadFile();
                 await this.$nextTick();
                 this.initPreview();
-                notify({ text: "Reloaded from disk", type: "success" });
+                notify({ text: "已从磁盘重新载入", type: "success" });
             } catch (e) {
                 generalError(e);
             }
         },
 
         onEditorKeydown(e) {
-            if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-                e.preventDefault();
-                this.saveNow();
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+            const key = e.key.toLowerCase();
+            if (key === "s") {
+                e.preventDefault(); this.saveNow();
+            } else if (key === "z") {
+                e.preventDefault(); e.shiftKey ? this.redoEdit() : this.undoEdit();
+            } else if (key === "y") {
+                e.preventDefault(); this.redoEdit();
             }
         },
 
@@ -440,48 +478,50 @@ export default defineComponent({
         <div class="mt-4 mb-3 d-flex flex-wrap align-items-center gap-2">
             <router-link :to="`/tab/${tab.id}`" class="btn btn-primary">
                 <font-awesome-icon :icon='["fas", "arrow-left"]' />
-                Back to Tab
+                返回谱面
             </router-link>
 
             <span class="ms-auto badge" :class="statusClass">{{ statusText }}</span>
 
-            <button class="btn btn-outline-secondary" @click="reloadFromDisk">
+            <button class="btn btn-outline-secondary" @click="undoEdit" :disabled="!canEdit || !undoStack.length" title="Ctrl+Z">撤销</button>
+            <button class="btn btn-outline-secondary" @click="redoEdit" :disabled="!canEdit || !redoStack.length" title="Ctrl+Shift+Z">重做</button>
+            <button class="btn btn-outline-secondary" @click="reloadFromDisk" :disabled="saveInFlight">
                 <font-awesome-icon :icon='["fas", "rotate-right"]' />
-                Reload from disk
+                从磁盘重新载入
             </button>
 
-            <button class="btn btn-success" @click="saveNow" :disabled="!dirty || saveState === 'saving' || !canEdit">
+            <button class="btn btn-success" @click="saveNow" :disabled="!dirty || saveInFlight || !canEdit">
                 <font-awesome-icon :icon='["fas", "save"]' />
-                Save now
+                立即保存
             </button>
         </div>
 
         <div class="mb-2 text-muted small">
-            Editing: <strong>{{ tab.artist }} - {{ tab.title }}</strong>
-            &middot; {{ stats.tracks }} track(s), {{ stats.beats }} beats, {{ stats.notes }} notes
-            &middot; Auto-save is on (stops 1.5s after you stop typing, or Ctrl+S)
+            正在编辑： <strong>{{ tab.artist }} - {{ tab.title }}</strong>
+            &middot; {{ stats.tracks }} 个声部， {{ stats.beats }} 拍， {{ stats.notes }} 个音符
+            &middot; 停止输入 1.5 秒后自动保存，也可按 Ctrl+S
         </div>
 
         <div v-if="!canEdit" class="alert alert-danger" role="alert">
-            <strong>In-app editing is disabled for this file.</strong><br />
+            <strong>此谱面不支持应用内编辑。</strong><br />
             {{ roundTripError }}<br />
-            Please edit it with an external editor instead. The file path is
-            <strong>{{ filePath }}</strong> &mdash; changes are picked up when you reload the tab.
+            请使用外部编辑器编辑。文件位置：
+            <strong>{{ filePath }}</strong> &mdash; 重新载入谱面即可读取修改。
         </div>
 
         <div v-else-if="needsConversion" class="alert alert-info" role="alert">
-            The first save will convert this file from <strong>{{ tab.filename }}</strong> to
-            <strong>tab.gp</strong> (Guitar Pro 7). The previous version is automatically backed up
-            in the <code>versions/</code> folder next to the file.
+            首次保存将把 <strong>{{ tab.filename }}</strong> 转换为
+            <strong>tab.gp</strong> （Guitar Pro 7）。旧版本将自动备份到
+            in the <code>versions/</code> 目录。
         </div>
 
         <div v-if="saveState === 'conflict'" class="alert alert-warning" role="alert">
             {{ saveMessage }}
-            <button class="btn btn-sm btn-warning ms-2" @click="reloadFromDisk">Reload</button>
+            <button class="btn btn-sm btn-warning ms-2" @click="reloadFromDisk">重新载入</button>
         </div>
 
         <div v-if="parseError" class="alert alert-warning" role="alert">
-            <strong>Syntax error (preview not updated):</strong> {{ parseError }}
+            <strong>语法错误（保留上一次正确预览）：</strong> {{ parseError }}
         </div>
 
         <div class="editor-layout">
@@ -491,7 +531,7 @@ export default defineComponent({
                     v-model="alphaTex"
                     :disabled="!canEdit"
                     spellcheck="false"
-                    placeholder="alphaTex source"
+                    placeholder="alphaTex 谱面源码"
                     @input="onInput"
                     @keydown="onEditorKeydown"
                 ></textarea>
@@ -501,9 +541,9 @@ export default defineComponent({
                 <div class="preview-toolbar">
                     <button class="btn btn-sm btn-outline-primary" @click="togglePlay">
                         <font-awesome-icon :icon='["fas", playing ? "pause" : "play"]' />
-                        {{ playing ? "Pause" : "Play" }}
+                        {{ playing ? "暂停" : "播放" }}
                     </button>
-                    <span class="text-muted small ms-2">Live preview</span>
+                    <span class="text-muted small ms-2">实时预览</span>
                 </div>
                 <div class="preview-container" ref="previewContainer"></div>
             </div>

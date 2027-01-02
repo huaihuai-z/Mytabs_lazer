@@ -1,5 +1,8 @@
-﻿// MIDI values are stored in physical order, lowest string first.
+﻿import {isUkuleleTrack,ukuleleTunings} from "../../../backend/instruments.mjs";
+// MIDI values run from the last numbered string to string 1 (not sorted by pitch).
+// Ukulele re-entrant tuning therefore keeps its high fourth string first.
 export const instruments={
+    u4:{label:"4 弦尤克里里",standard:ukuleleTunings[0].notes},
     b4:{label:"4 弦贝斯",standard:[28,33,38,43]},
     b5:{label:"5 弦贝斯",standard:[23,28,33,38,43]},
     g6:{label:"6 弦吉他",standard:[40,45,50,55,59,64]},
@@ -14,9 +17,12 @@ export function fromTrack(track){
     const staff=track?.staves?.find(s=>!s.isPercussion&&s.stringTuning?.tunings?.length);
     const strings=staff?.stringTuning?.tunings;
     if(!strings||strings.length<4||strings.length>8||!Array.from(strings).every(n=>Number.isInteger(n)&&n>=12&&n<=76))return null;
-    return {instrument:(strings.length<6?"b":"g")+strings.length,notes:Array.from(strings).reverse(),capo:staff.capo||0};
+    const notes=Array.from(strings).reverse();
+    const instrument=isUkuleleTrack(track)?"u4":(strings.length<6?"b":"g")+strings.length;
+    return {instrument,notes,capo:staff.capo||0};
 }
 export function presets(id){
+    if(id==="u4")return ukuleleTunings.map(t=>({name:t.name,notes:[...t.notes]}));
     const s=instruments[id].standard;
     const list=[{name:"标准调弦",notes:s}];
     for(const [name,delta] of [["降半音",-1],["降全音",-2],["降一个半音",-3],["降两个全音",-4]]){

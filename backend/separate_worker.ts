@@ -1,4 +1,5 @@
 import { parentPort } from "node:worker_threads";
+import { createHash } from "node:crypto";
 import * as path from "@std/path";
 import { installOrt, isOrtInstalled, ortDownloadSizeMB, ortVersionLabel } from "./onnxruntime.ts";
 import { isModelInstalled, modelPath, muteTrack, split, StemType } from "./converter.ts";
@@ -186,44 +187,78 @@ interface DownloadProgress {
     total: number;
 }
 
-/** Download the Demucs model to the data dir, reporting byte progress. */
-async function downloadDemucsModel(onProgress: (p: DownloadProgress) => void): Promise<void> {
-    const url = `https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/${path.basename(modelPath)}`;
-    const res = await fetch(url);
-    if (!res.ok || !res.body) {
-        throw new Error(`Failed to download the AI model: HTTP ${res.status}`);
-    }
-    const total = Number(res.headers.get("content-length")) || 0;
+/**
+ * Download to a temporary file, verify all bytes, then atomically publish.
+ * The expected digest comes from the model repository's LFS metadata. Tests
+ * inject a fetch implementation and a locally computed fixture digest.
+ */
+export async function downloadToFile(
+    url: string,
+    dest: string,
+    onProgress: (p: DownloadProgress) => void,
+    expectedSha256: string,
+    fetcher: typeof fetch = fetch,
+    expectedSize?: number,
+): Promise<string> {
+    if (!/^[0-9a-f]{64}$/i.test(expectedSha256)) throw new Error("Missing trusted model SHA-256");
+    const partPath = dest + ".part";
     let downloaded = 0;
-
-    const partPath = `${modelPath}.part`;
-    const file = await Deno.open(partPath, {
-        write: true,
-        create: true,
-        truncate: true,
-    });
+    const hash = createHash("sha256");
     try {
+        const res = await fetcher(url);
+        if (!res.ok || !res.body) throw new Error(`Failed to download the AI model: HTTP ${res.status}`);
+        const header = res.headers.get("content-length");
+        const stated = header === null ? undefined : Number(header);
+        if (stated !== undefined && (!Number.isSafeInteger(stated) || stated < 0)) throw new Error("Invalid model length");
+        if (expectedSize !== undefined && stated !== undefined && stated !== expectedSize) throw new Error("Model size differs from metadata");
+        const total = expectedSize ?? stated ?? 0;
+        const file = await Deno.open(partPath, { write: true, create: true, truncate: true });
         const reader = res.body.getReader();
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) {
-                break;
-            }
-            if (value) {
-                await file.write(value);
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (!value) continue;
+                let written = 0;
+                while (written < value.length) {
+                    const n = await file.write(value.subarray(written));
+                    if (n <= 0) throw new Error("Model write failed");
+                    written += n;
+                }
                 downloaded += value.length;
-                onProgress({
-                    current: downloaded,
-                    total,
-                });
+                if (total && downloaded > total) throw new Error("Model exceeds declared length");
+                hash.update(value);
+                onProgress({ current: downloaded, total });
             }
+        } finally {
+            reader.releaseLock();
+            file.close();
         }
-    } finally {
-        file.close();
+        if (downloaded === 0 || (total && downloaded !== total)) throw new Error("Incomplete model download");
+        const digest = hash.digest("hex");
+        if (digest !== expectedSha256.toLowerCase()) throw new Error("Model SHA-256 mismatch");
+        await Deno.rename(partPath, dest);
+        console.log("Verified model sha256", digest);
+        onProgress({ current: downloaded, total: total || downloaded });
+        return digest;
+    } catch (e) {
+        try { await Deno.remove(partPath); }
+        catch (cleanup) { if (!(cleanup instanceof Deno.errors.NotFound)) console.warn("Model temporary file cleanup failed", cleanup); }
+        throw e;
     }
-    await Deno.rename(partPath, modelPath);
-    onProgress({
-        current: total || downloaded,
-        total,
-    });
+}
+
+/** Download the Demucs model using the exact file's published LFS digest and size. */
+async function downloadDemucsModel(onProgress: (p: DownloadProgress) => void): Promise<void> {
+    const repo = "StemSplitio/htdemucs-6s-onnx";
+    const filename = path.basename(modelPath);
+    const metaRes = await fetch(`https://huggingface.co/api/models/${repo}/tree/main`);
+    if (!metaRes.ok) throw new Error("Unable to obtain model integrity metadata");
+    const entries = await metaRes.json();
+    const metadata = Array.isArray(entries) ? entries.find(e => e.type === "file" && e.path === filename) : null;
+    const digest = metadata?.lfs?.oid ?? metadata?.lfs?.sha256;
+    const size = metadata?.lfs?.size ?? metadata?.size;
+    if (typeof digest !== "string" || !/^[0-9a-f]{64}$/i.test(digest) || !Number.isSafeInteger(size) || size <= 0)
+        throw new Error("Missing model SHA-256 or size metadata");
+    await downloadToFile(`https://huggingface.co/${repo}/resolve/main/${encodeURIComponent(filename)}`, modelPath, onProgress, digest, fetch, size);
 }

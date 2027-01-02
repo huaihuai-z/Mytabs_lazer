@@ -1,5 +1,17 @@
 # Changelog · 更新日志
 
+## 0.71.1 — 2027-01-02
+
+- Add ukulele tuning (high/low G, high/low A and baritone DGBE), automatic string identification and custom presets.
+- Import, play and create four-string ukulele GP scores; use the correct tuning for the fretboard and upcoming chord diagrams. Ukulele scores use general difficulty estimates rather than the guitar benchmark.
+- Improve desktop library caching and recoverability; add the recycle bin, editor undo/redo and data-directory access. Harden audio ranges, download integrity and player lifecycle.
+
+### 中文
+
+- 增加尤克里里调音：High G、Low G、High A、Low A、Baritone DGBE、自定义预设和自动识弦。
+- 支持四弦尤克里里 GP 谱导入、播放和空白谱创作，保持原调弦与指板和弦图；不套用吉他难度基准。
+- 优化曲库缓存、回收站、编辑器撤销重做和数据目录入口；修复音频 Range、下载校验及播放器生命周期问题。
+
 ## 0.71.0
 
 - Write and audition guitar parts on the full score. Jump to a section or loop it in scrolling view.

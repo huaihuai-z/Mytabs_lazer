@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { levels } from '../frontend/src/components/guitarBench.ts';
 import { scan } from '../backend/scoreAnalyzer.ts';
-import { Settings, importer } from '../backend/alphaTab.core.mjs';
+import { Settings, importer, exporter } from '../backend/alphaTab.core.mjs';
 
 assert.equal(levels.length,32);
 assert.equal(levels.reduce((sum,l)=>sum+l.samples,0),227);
@@ -30,9 +30,16 @@ for (const type of ['bass','guitar']) {
   const bytes=readFileSync('extra/empty-'+type+'.gp');
   const score=importer.ScoreLoader.loadScoreFromBytes(bytes,new Settings());
   const a=scan(score);
-  assert.equal(a.schemaVersion,7);
+  assert.equal(a.schemaVersion,8);
   assert(Number.isFinite(a.autoDifficulty));
 }
+const ukeScore=importer.ScoreLoader.loadAlphaTex('\\track "Ukulele" \\instrument 24 \\tuning A4 E4 C4 G4 . (0.4 0.3 0.2 3.1).4 0.3.4 2.2.4 0.1.4',new Settings());
+const ukeBytes=new exporter.Gp7Exporter().export(ukeScore);
+const ukeRound=importer.ScoreLoader.loadScoreFromBytes(ukeBytes,new Settings());
+assert.deepEqual(ukeRound.tracks[0].staves[0].stringTuning.tunings,[69,64,60,67]);
+assert.deepEqual(ukeRound.tracks[0].staves[0].bars[0].voices[0].beats[0].notes.map(n=>n.realValue).sort((a,b)=>a-b),[60,64,67,72]);
+assert.equal(scan(ukeRound).calibrationVersion,null);
+assert.equal(scan(ukeRound).tracks[0].instrument,'ukulele');
 const assets=readdirSync('dist/assets').filter(n=>/^alphaTab[.-].*\.js$/.test(n));
 const core=assets.find(n=>n.startsWith('alphaTab.core-'));
 assert(core);
@@ -65,6 +72,13 @@ try{
   assert.deepEqual((await get('/api/tabs')).tabs,[]);
   await get('/api/new-tab/template/guitar','POST');
   assert.equal((await get('/api/tabs')).tabs.length,1);
+  const created=await get('/api/new-tab/template/ukulele','POST');
+  const ukeResponse=await fetch(base+'/api/tab/'+created.id+'/file',{headers});
+  assert.equal(ukeResponse.status,200);
+  const blankUke=importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(await ukeResponse.arrayBuffer()),new Settings());
+  assert.deepEqual(blankUke.tracks[0].staves[0].stringTuning.tunings,[69,64,60,67]);
+  assert.equal(scan(blankUke).tracks[0].instrument,'ukulele');
+  console.log('PASS: ukulele GP decoding, tuning, playable pitches, template and non-guitar difficulty');
   console.log('PASS: benchmark, decoder, voice bundles, access control, empty library, template import');
 }finally{
   if(child.exitCode===null){const end=once(child,'exit');child.kill();await end;}

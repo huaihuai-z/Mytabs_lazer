@@ -72,7 +72,7 @@ export default defineComponent({
                 await checkFetch(res);
                 const data = await res.json();
                 this.tab = data.tab;
-                if(this.tab.analytics?.schemaVersion!==7){
+                if(this.tab.analytics?.schemaVersion!==8){
                     try{
                         const fresh=await fetch(baseURL+"/api/tab/"+this.tabID+"/analytics",{method:"POST",credentials:"include"});
                         if(fresh.ok){const next=await fresh.json();Object.assign(this.tab,{analytics:next.analytics,difficulty:next.difficulty,ratingSource:next.ratingSource})}

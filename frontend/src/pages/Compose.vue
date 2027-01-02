@@ -364,7 +364,7 @@ onBeforeUnmount(()=>{disposed=true;clearTimeout(timer);window.removeEventListene
       </div>
     </section>
 </div>
-<div v-if="!id" class="line other"><small>其他创作方式</small><button @click="blank('guitar')">空白吉他谱</button><button @click="blank('bass')">空白贝斯谱</button></div>
+<div v-if="!id" class="line other"><small>其他创作方式</small><button @click="blank('guitar')">空白吉他谱</button><button @click="blank('bass')">空白贝斯谱</button><button @click="blank('ukulele')">空白尤克里里谱</button></div>
         </fieldset>
         <ChordAssistant v-if="assistant" :initial="assistant" :shapes="song.shapes" :used="used" :tonic="key" :capo="song.capo" @choose="choose" @sequence="sequence" @close="assistant=''"/>
     </main>

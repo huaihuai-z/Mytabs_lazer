@@ -2,7 +2,8 @@
 // Bump ANALYTICS_VERSION whenever the counting formula changes so cached
 // analytics in config.json are recomputed instead of being reused silently.
 import { calibrateGuitar, CALIBRATION_VERSION } from "./guitarCalibration.ts";
-export const ANALYTICS_VERSION=7
+import {isUkuleleTrack} from "./instruments.mjs";
+export const ANALYTICS_VERSION=8
 const clamp=(n:number)=>Math.max(0,Math.min(100,n))
 export function analyze(score:any, tracks=score.tracks, scope="score"){
  const techniques={bends:0,whammy:0,slides:0,hammerPulls:0,taps:0,harmonics:0,palmMutes:0,deadNotes:0,vibrato:0,letRing:0,tremolo:0,rasgueado:0}
@@ -136,8 +137,8 @@ export function analyze(score:any, tracks=score.tracks, scope="score"){
  return {...a,motion,durationSec:time,avgNps:time?a.totalNotes/time:0,chordDensity,breakdown:{technique,speed,reading,stamina},autoDifficulty,starRating:autoDifficulty*9/16,confidence:Math.min(1,a.totalNotes/100)*Math.min(1,time/20)}
 }
 export function scan(score:any){
- const tracks=score.tracks.map((t:any)=>({id:t.index,name:t.name||t.shortName||'声部 '+(t.index+1),...analyze(score,[t],'track')}))
- const guitars=score.tracks.filter((t:any)=>!t.isPercussion&&t.playbackInfo.program>=24&&t.playbackInfo.program<=31)
+ const tracks=score.tracks.map((t:any)=>({id:t.index,name:t.name||t.shortName||'声部 '+(t.index+1),instrument:isUkuleleTrack(t)?'ukulele':undefined,...analyze(score,[t],'track')}))
+ const guitars=score.tracks.filter((t:any)=>!t.isPercussion&&!isUkuleleTrack(t)&&t.playbackInfo.program>=24&&t.playbackInfo.program<=31)
  const sounding=(t:any)=>tracks.some((x:any)=>x.id===t.index&&x.totalNotes>0)
  const lead=guitars.find((t:any)=>sounding(t)&&/lead|solo|主奏|主音/i.test(t.name))||guitars.find(sounding)||score.tracks.find((t:any)=>!t.isPercussion&&sounding(t))||guitars[0]||score.tracks.find((t:any)=>!t.isPercussion)||score.tracks[0]
  const guitarIds=new Set(guitars.map((t:any)=>t.index))

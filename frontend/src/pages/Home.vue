@@ -1,6 +1,6 @@
 <script>
 // 与 backend/scoreAnalyzer.ts 的 ANALYTICS_VERSION 保持一致；不一致的旧缓存会被重新扫描。
-const ANALYTICS_VERSION = 7;
+const ANALYTICS_VERSION = 8;
 // Layered vector glass. Only the two crossfade slots hold rendered artwork.
 function glassArtwork(tone, variant, drift) {
     const n=parseInt(tone.slice(1),16);
@@ -2061,7 +2061,7 @@ animateFold() {
         async deleteTab(tab) {
             if (!tab) return;
             const raw = tab.raw;
-            if (!confirm(`确定要删除谱面 ${raw.artist || ""} - ${raw.title || ""} 吗？此操作不可恢复。`)) return;
+            if (!confirm(`确定要删除谱面 ${raw.artist || ""} - ${raw.title || ""} 吗？谱面将移入回收站，不会立即永久删除。`)) return;
             try {
                 const res = await fetch(baseURL + `/api/tab/${raw.id}`, { method: "DELETE", credentials: "include" });
                 if (res.status === 200) {

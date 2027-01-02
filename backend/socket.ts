@@ -1,7 +1,7 @@
 import { Server, ServerOptions, Socket } from "socket.io";
 import { ServerType } from "@hono/node-server";
 import { devOriginList, isDev } from "./util.ts";
-import { auth } from "./auth.ts";
+import { localSession } from "./auth.ts";
 
 export function socketIO(httpServer: ServerType) {
     const config: Partial<ServerOptions> = {};
@@ -24,29 +24,11 @@ export function socketIO(httpServer: ServerType) {
 
     io.on("connection", async (socket) => {
         const clientType = socket.handshake.query.clientType;
-        let session;
-
-        // Get Auth Session
-        if (clientType === "tabPlayer") {
-            const context = {
-                headers: new Headers(),
-            };
-            context.headers.set("cookie", socket.request.headers.cookie || "");
-            session = await auth.api.getSession(context);
-        } else if (clientType === "controller") {
-            try {
-                const email = socket.handshake.query.email as string;
-                const password = socket.handshake.query.password as string;
-                session = await auth.api.signInEmail({
-                    body: {
-                        email: email,
-                        password: password,
-                    },
-                });
-            } catch (e) {
-                // Sign in failed, could be wrong email format
-            }
-        }
+        // The loopback session key was already verified by allowRequest.
+        // Single-user mode has no cookie/email/password account. Reject unknown
+        // client roles instead of allowing them to register event handlers.
+        const session = clientType === "tabPlayer" || clientType === "controller"
+            ? localSession() : null;
 
         if (session) {
             if (clientType === "tabPlayer") {

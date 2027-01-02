@@ -25,6 +25,7 @@ import { difficultyTier, difficultyLabel, difficultyTitle } from "../difficulty.
 import { songZh, artistZh } from "../media.js";
 import { activeSkin, fullPalette, applySkinToDocument, isLightPalette } from "../skins.ts";
 import Tuner from "../components/Tuner.vue";
+import {isUkuleleTrack} from "../../../backend/instruments.mjs";
 import SkinManager from "../components/SkinManager.vue";
 import ScrollPractice from "../components/ScrollPractice.vue";
 import {createPracticeIndex,practiceFrame} from "../components/livegp/adapter.mjs";
@@ -48,6 +49,34 @@ const syncOffsetAudioActionBuffer = new ActionBuffer(200);
 // Relative gains keep manual levels intact. Apply to the complete score, not the layout.
 const FOCUS_LEAD_GAIN = 1.20;
 const FOCUS_BACKING_GAIN = 0.45;
+let youtubeApiLoading = null;
+function ensureYoutubeAPI() {
+    if (typeof YT !== "undefined" && YT.Player) return Promise.resolve();
+    if (youtubeApiLoading) return youtubeApiLoading;
+    youtubeApiLoading = new Promise((resolve, reject) => {
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/player_api";
+        const previous = window.onYouTubePlayerAPIReady;
+        let timer;
+        const complete = error => {
+            clearTimeout(timer);
+            if (window.onYouTubePlayerAPIReady === onReady) {
+                if (previous) window.onYouTubePlayerAPIReady = previous;
+                else delete window.onYouTubePlayerAPIReady;
+            }
+            tag.onerror = null;
+            if (error) { tag.remove(); reject(error); }
+            else resolve();
+        };
+        const onReady = () => complete();
+        window.onYouTubePlayerAPIReady = onReady;
+        tag.onerror = () => complete(Error("YouTube 接口加载失败"));
+        timer = setTimeout(() => complete(Error("YouTube 接口加载超时")), 15000);
+        document.head.appendChild(tag);
+    }).finally(() => { youtubeApiLoading = null; });
+    return youtubeApiLoading;
+}
+
 
 export default defineComponent({
     /**
@@ -455,6 +484,8 @@ export default defineComponent({
                 return;
             }
 
+            if (!this.currentAudio.startsWith("youtube-")) this.destroyYoutubePlayer();
+
             // alphaTab's native count-in only works on the synthesizer player, so reset
             // its volume here to avoid a silent count-in running on external media.
             this.applyCountInVolume();
@@ -700,6 +731,7 @@ export default defineComponent({
             const program = Number(track.program ?? 0);
             const raw = String(track.instrument || "");
             const signature = `${track.name || ""} ${raw}`;
+            if (raw === "尤克里里") return raw;
             if (track.isPercussion || /drum|percussion|鼓/i.test(signature)) return "鼓组";
             if (program === 0 || /\bpiano\b|钢琴/i.test(signature)) return "钢琴";
             const names = {
@@ -720,7 +752,7 @@ export default defineComponent({
             const preferred = this.setting.preferredInstrument;
             const match = preferred && findPreferredTrack(tracks, preferred);
             const melodic = tracks.filter(t => !t.isPercussion && !t.playbackInfo?.isPercussion && !t.staves?.some(s => s.isPercussion));
-            const guitars = melodic.filter(t => t.playbackInfo.program >= 24 && t.playbackInfo.program <= 31);
+            const guitars = melodic.filter(t => !isUkuleleTrack(t) && t.playbackInfo.program >= 24 && t.playbackInfo.program <= 31);
             return match || guitars.find(t => /lead|solo|主奏|主音/i.test(t.name)) || guitars[0] || melodic[0] || tracks[0];
         },
 
@@ -1448,10 +1480,11 @@ export default defineComponent({
                         // "Gtr Ryth L" 这种），只有谱面没写名字时才退回 MIDI 音色名。
                         // 以前这里只用音色名，导致 program=30 的吉他全叫 "Distortion Guitar"。
                         const tabName = track.name?.trim() || track.shortName?.trim();
+                        const instrumentName=isUkuleleTrack(track)?"尤克里里":getInstrumentName(track.playbackInfo.program);
                         this.tracks.push({
                             id: track.index,
-                            name: tabName || getInstrumentName(track.playbackInfo.program),
-                            instrument: getInstrumentName(track.playbackInfo.program),
+                            name: tabName || instrumentName,
+                            instrument: instrumentName,
                             program: track.playbackInfo.program,
                             volume: track.playbackInfo.volume,
                             bars: track.staves?.[0]?.bars?.length || 0,
@@ -1495,6 +1528,7 @@ export default defineComponent({
         },
 
         destroyContainer() {
+            this.destroyYoutubePlayer();
             this._tempoBars=this._tempoMap=null;
             this.draggingSeek=false;
             this.seekPreview=null;
@@ -2259,12 +2293,16 @@ export default defineComponent({
         },
 
         async initYoutube(videoID) {
+            const api = this.api;
+            const stillCurrent = () => this.api === api && this.currentAudio === "youtube-" + videoID;
             this.isInitializingAudio = true;
+            try {
             this.closeAllList();
 
-            if (!this.youtubePlayer) {
-                await this.initYoutubePlayer();
+            if (!this.youtubePlayer || !this.alphaTabYoutubeHandler) {
+                if (!await this.initYoutubePlayer() || !stillCurrent()) return;
             }
+            if (!stillCurrent()) return;
 
             // Bug? If change to EnabledExternalMedia, and this.api.updateSettings(), this sync point can not be applied correctly.
             // So it must change to EnabledSynthesizer first, then change to EnabledExternalMedia
@@ -2314,104 +2352,101 @@ export default defineComponent({
 
             // Re-apply sync points after pause() completes (pause triggers playing watcher which calls updateSettings)
             await this.$nextTick();
+            if (!stillCurrent()) return;
             if (syncMethod === "advanced") {
                 this.advancedSync(syncData);
             } else {
                 this.simpleSync(syncData);
             }
 
-            this.isInitializingAudio = false;
+            } catch (error) {
+                if (stillCurrent()) {
+                    this.destroyYoutubePlayer();
+                    notify({type:"error",title:"YouTube 加载失败",text:String(error.message || error)});
+                    this.currentAudio = "synth";
+                }
+            } finally {
+                if (stillCurrent() || this.api === api && !this.currentAudio.startsWith("youtube-")) this.isInitializingAudio = false;
+            }
+        },
+
+        destroyYoutubePlayer() {
+            this._ytGeneration = (this._ytGeneration || 0) + 1;
+            window.clearInterval(this._ytTimer || 0);
+            this._ytTimer = 0;
+            clearTimeout(this._ytReadyTimer);
+            this._ytReadyTimer = 0;
+            const cancel = this._ytCancel;
+            this._ytCancel = null;
+            cancel?.();
+            const player = this.youtubePlayer;
+            this.youtubePlayer = null;
+            this.alphaTabYoutubeHandler = null;
+            if (player) {
+                try { player.destroy(); } catch { /* already detached */ }
+            }
         },
 
         async initYoutubePlayer() {
-            const ytWarning = setTimeout(() => {
-                notify({
-                    type: "warning",
-                    title: "Warning",
-                    text: "If YouTube is taking too long to load, please refresh the page.",
-                });
-            }, 5000);
-
-            this.$refs.youtube.innerHTML = "";
-
-            const isScriptLoaded = typeof YT !== "undefined";
-            console.log("isScriptLoaded:", isScriptLoaded);
-
-            // Create playerElement inside this.$refs.youtube
+            this.destroyYoutubePlayer();
+            const generation = this._ytGeneration;
+            const current = () => this._ytGeneration === generation && !!this.api && !!this.$refs.youtube?.isConnected;
+            await ensureYoutubeAPI();
+            if (!current()) return false;
+            const host = this.$refs.youtube;
+            host.innerHTML = "";
             const playerElement = document.createElement("div");
-            this.$refs.youtube.appendChild(playerElement);
-
-            if (!isScriptLoaded) {
-                const tag = document.createElement("script");
-                tag.src = "https://www.youtube.com/player_api";
-                const firstScriptTag = document.getElementsByTagName("script")[0];
-                firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-                console.log("Loading YouTube API");
-
-                const youtubeApiReady = Promise.withResolvers();
-                window.onYouTubePlayerAPIReady = youtubeApiReady.resolve;
-                await youtubeApiReady.promise;
-                console.log("YouTube API ready");
-
-                // Now Youtube Script is loaded
-                // The YT object is now available globally, even if vue route changed. Be careful.
-            } else {
-                console.log("YouTube API already loaded");
-            }
-
+            host.appendChild(playerElement);
             const youtubePlayerReady = Promise.withResolvers();
-            let currentTimeInterval = 0;
-            const player = new YT.Player(playerElement, {
-                height: "180",
-                width: "320",
-                //videoId: videoID,
-                playerVars: { "autoplay": 0 }, // we do not want autoplay
-                events: {
-                    "onReady": (e) => {
-                        youtubePlayerReady.resolve();
-                    },
-
-                    // when the player state changes we update alphatab accordingly.
-                    "onStateChange": (e) => {
-                        //
-                        switch (e.data) {
-                            case YT.PlayerState.PLAYING:
-                                currentTimeInterval = window.setInterval(() => {
-                                    this.api?.player?.output?.updatePosition?.(player.getCurrentTime() * 1000);
-                                }, 50);
-                                this.playing = true;
-                                this.api?.play();
-                                break;
-                            case YT.PlayerState.ENDED:
-                                window.clearInterval(currentTimeInterval);
-                                this.playing = false;
-                                this.api?.stop();
-                                break;
-                            case YT.PlayerState.PAUSED:
-                                window.clearInterval(currentTimeInterval);
-                                // Ignore the pause caused by restarting with a count-in,
-                                // otherwise it would cancel the pending count-in playback.
-                                if (this.isCountingIn) {
+            this._ytCancel = () => youtubePlayerReady.resolve(false);
+            this._ytReadyTimer = setTimeout(() => youtubePlayerReady.reject(Error("YouTube 播放器加载超时")), 15000);
+            let player;
+            const valid = () => current() && this.youtubePlayer === player;
+            try {
+                player = new YT.Player(playerElement, {
+                    height:"180", width:"320", playerVars:{autoplay:0},
+                    events:{
+                        onReady: () => youtubePlayerReady.resolve(true),
+                        onStateChange: e => {
+                            if (!valid()) return;
+                            window.clearInterval(this._ytTimer || 0);
+                            this._ytTimer = 0;
+                            switch (e.data) {
+                                case YT.PlayerState.PLAYING:
+                                    this._ytTimer = window.setInterval(() => {
+                                        if (valid()) this.api?.player?.output?.updatePosition?.(player.getCurrentTime() * 1000);
+                                    },50);
+                                    this.playing = true;
+                                    this.api?.play();
                                     break;
-                                }
-                                this.playing = false;
-                                this.api?.pause();
-                                break;
-                            default:
-                                break;
-                        }
+                                case YT.PlayerState.ENDED:
+                                    this.playing = false;
+                                    this.api?.stop();
+                                    break;
+                                case YT.PlayerState.PAUSED:
+                                    if (!this.isCountingIn) {
+                                        this.playing = false;
+                                        this.api?.pause();
+                                    }
+                                    break;
+                            }
+                        },
+                        onPlaybackRateChange: e => { if (valid()) this.api.playbackSpeed = e.data; },
+                        onError: e => youtubePlayerReady.reject(Error("YouTube 播放器错误 " + e.data)),
                     },
-                    "onPlaybackRateChange": (e) => {
-                        this.api.playbackSpeed = e.data;
-                    },
-                    "onError": (e) => {
-                        youtubePlayerReady.reject(e);
-                    },
-                },
-            });
-
-            await youtubePlayerReady.promise;
-            console.log("YouTube Player ready");
+                });
+                this.youtubePlayer = player;
+                if (!await youtubePlayerReady.promise || !valid()) return false;
+            } catch (error) {
+                if (this._ytGeneration === generation) this.destroyYoutubePlayer();
+                throw error;
+            } finally {
+                if (this._ytGeneration === generation) {
+                    clearTimeout(this._ytReadyTimer);
+                    this._ytReadyTimer = 0;
+                    this._ytCancel = null;
+                }
+            }
 
             let initialSeek = -1;
             const alphaTabYoutubeHandler = {
@@ -2454,9 +2489,8 @@ export default defineComponent({
                 },
             };
 
-            this.youtubePlayer = player;
             this.alphaTabYoutubeHandler = alphaTabYoutubeHandler;
-            clearTimeout(ytWarning);
+            return true;
         },
 
         /**

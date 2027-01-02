@@ -14,8 +14,8 @@ const sections=[
     ["gameplay","游戏","gamepad","谱面播放器","Style Tab/Score Color Preferred Instrument Tab/Score Display Scale Scroll Show Key Signature Auto-hide bottom toolbar 样式 谱面缩放 乐器 滚动 调号 工具栏 颜色 横向"],
     ["audio","音频","headphones","试听与交互","试听音量 界面音效音量 声音"],
     ["graphics","图像","desktop","窗口与动画","布局 显示模式 窗口 全屏 分辨率 界面缩放 屏幕缩放 渲染器 帧数限制 线程模式 显示帧率 FPS 频谱"],
-    ["online","在线","globe","网址导入与同步","监听剪贴板里的谱面网址并弹窗确认 载入 保存 重置 本地 同步 服务器 Load Save Reset"],
-    ["maintenance","维护","screwdriver-wrench","本地维护","刷新曲库 还原界面偏好"],
+    ["online","同步","globe","播放器设置同步","载入 保存 重置 本地 同步 服务器 Load Save Reset"],
+    ["maintenance","维护","screwdriver-wrench","本地维护","刷新曲库 还原界面偏好 回收站 恢复 清空 打开数据目录"],
     ["debug","诊断","microchip","运行环境","Debug 窗口 设备 像素比 动画 桌面桥 版本"]
 ].map(([key,label,icon,sub,terms])=>({key,label,icon,sub,terms}));
 function normalise(value:unknown){
@@ -33,8 +33,10 @@ export default defineComponent({
     data(){
         return {prefs,status,ScrollMode,menu:sections,searchQuery:"",activeSection:"graphics",skinPanelOpen:false,
             setting:normalise(getSetting()),isProcessing:false,message:"",storageError:false,
-            clipboardAvailable:!!(window as any).myTabsImporter?.getSettings,clipboardWatch:null as boolean|null,clipBusy:false,clipError:"",
             viewport:"",ratio:"",full:false,modeBusy:false,desktop:!!(window as any).myTabsNav?.display,
+            trashAvailable:!(window as any).mytabsMobile && !window.isDemo,
+            dataFolderAvailable:!!(window as any).myTabsNav?.openDataFolder,
+            trashEntries:[] as {name:string; id:string; title:string; artist:string; deletedAt:string}[],trashBusy:false,trashError:"",trashLoaded:false,
             fullscreenSupported:document.fullscreenEnabled,reduce:false,version:appVersion,demo:!!window.isDemo};
     },
     computed:{
@@ -53,7 +55,7 @@ export default defineComponent({
         searchQuery(){
             if(!this.filteredMenu.some(m=>m.key===this.activeSection))this.activeSection=this.filteredMenu[0]?.key||"";
         },
-        activeSection(){this.message="";this.$nextTick(()=>{(this.$refs.rows as HTMLElement)?.scrollTo(0,0)})},
+        activeSection(){this.message="";this.$nextTick(()=>{(this.$refs.rows as HTMLElement)?.scrollTo(0,0)});if(this.activeSection==="maintenance")void this.loadTrash()},
         setting:{deep:true,immediate:true,handler(){
             const valid=normalise(this.setting);
             if(valid.scrollMode!==this.setting.scrollMode)this.setting.scrollMode=valid.scrollMode;
@@ -63,9 +65,9 @@ export default defineComponent({
     },
     mounted(){
         this.updateWindow();
+        if(this.activeSection==="maintenance")void this.loadTrash();
         window.addEventListener("resize",this.updateWindow);
         document.addEventListener("fullscreenchange",this.updateWindow);
-        if(this.clipboardAvailable)this.readClipboard();
     },
     beforeUnmount(){
         window.removeEventListener("resize",this.updateWindow);
@@ -93,19 +95,6 @@ export default defineComponent({
             }catch{this.message="切换失败，请使用窗口或浏览器的全屏快捷键。"}
             finally{await this.updateWindow();this.modeBusy=false}
         },
-        async readClipboard(write=false){
-            if(this.clipBusy)return;
-            this.clipBusy=true;this.clipError="";
-            const bridge=(window as any).myTabsImporter;
-            try{
-                const data=await timed<{clipboardWatch:boolean}>(write?bridge.setSettings({clipboardWatch:!this.clipboardWatch}):bridge.getSettings());
-                if(typeof data?.clipboardWatch!=="boolean")throw Error();
-                this.clipboardWatch=data.clipboardWatch;
-            }catch{
-                this.clipboardWatch=null;
-                this.clipError=(write?"写入":"读取")+"失败，监听状态未知。";
-            }finally{this.clipBusy=false}
-        },
         async sync(action:"load"|"save"|"reset"){
             if(this.isProcessing)return;
             const prompt={load:"从服务器载入并覆盖本地播放器设置？",save:"用本地播放器设置覆盖服务器设置？",reset:"恢复本地播放器默认设置？服务器上的设置会保留。"};
@@ -131,6 +120,36 @@ export default defineComponent({
             if(window.confirm("还原界面缩放、输入、帧率及音量设置？谱面和播放器设置会保留。")){
                 Object.assign(prefs,defaults);this.message="已还原界面偏好。";
             }
+        },
+        async loadTrash(){
+            if(!this.trashAvailable || this.trashBusy)return;
+            this.trashBusy=true;this.trashError="";
+            try{
+                const response=await timed(fetch(baseURL+"/api/trash",{credentials:"include"}));
+                const result=await response.json();
+                if(!response.ok || !result.ok || !Array.isArray(result.entries))throw Error();
+                this.trashEntries=result.entries;this.trashLoaded=true;
+            }catch{this.trashError="无法读取回收站，请重试。"}
+            finally{this.trashBusy=false}
+        },
+        async trashAction(name?:string){
+            if(this.trashBusy || !this.trashAvailable)return;
+            if(!name && !window.confirm("永久清空回收站？此操作无法撤销。"))return;
+            this.trashBusy=true;this.trashError="";this.message="";
+            let success=false;
+            try{
+                const response=await timed(fetch(baseURL+"/api/trash"+(name?"/"+encodeURIComponent(name)+"/restore":""),{method:name?"POST":"DELETE",credentials:"include"}));
+                if(response.status===409){this.trashError="已有同名谱面，无法恢复。请先处理曲库中的冲突。";return}
+                const result=await response.json();
+                if(!response.ok || !result.ok)throw Error();
+                success=true;status.refresh++;this.message=name?"谱面已恢复。":"回收站已清空。";
+            }catch{this.trashError="操作失败，请重试。"}
+            finally{this.trashBusy=false;if(success)void this.loadTrash()}
+        },
+        async openDataFolder(){
+            if(!this.dataFolderAvailable)return;
+            try{await timed((window as any).myTabsNav.openDataFolder());this.message="已打开数据目录。"}
+            catch{this.message="无法打开数据目录，请重试。"}
         },
         refreshLibrary(){status.refresh++;this.$router.push("/")}
     },
@@ -209,7 +228,7 @@ export default defineComponent({
                         <div class="st-group-title">Tab Player</div>
                         <label class="st-row st-select"><b>Style</b><select v-model="setting.scoreStyle"><option value="auto">Auto</option><option value="tab">Tab</option><option value="score">Score</option><option value="score-tab">Tab + Score</option><option value="horizontal-tab">滚动浏览（LiveGP）</option></select></label>
                         <label class="st-row st-select"><b>Tab/Score Color</b><select v-model="setting.scoreColor"><option value="light">Light</option><option value="dark">Dark</option></select></label>
-                        <label class="st-row st-select"><b>Preferred Instrument</b><select v-model="setting.preferredInstrument"><option value="none">None</option><option value="bass">Bass</option><option value="guitar">Guitar</option></select></label>
+                        <label class="st-row st-select"><b>Preferred Instrument</b><select v-model="setting.preferredInstrument"><option value="none">None</option><option value="bass">Bass</option><option value="guitar">Guitar</option><option value="ukulele">Ukulele · 尤克里里</option></select></label>
                         <label class="st-row st-select"><b>Tab/Score Display Scale</b><select v-model.number="setting.scale"><option v-for="v in scales" :key="v" :value="v">{{Number((v*100).toFixed(2))}}%</option></select></label>
                         <label class="st-row st-select"><b>Scroll</b><select v-model="setting.scrollMode"><option :value="ScrollMode.Smooth">Smooth Scroll</option><option :value="ScrollMode.Continuous">Scroll</option><option :value="ScrollMode.Off" v-if='setting.scoreStyle !== "horizontal-tab"'>Off</option></select></label>
                         <label class="st-row st-select"><b>Show Key Signature</b><select v-model="setting.showKeySignature"><option :value="true">Yes</option><option :value="false">No</option></select></label>
@@ -227,13 +246,6 @@ export default defineComponent({
 
                     <!-- 在线 -->
                     <template v-else-if="activeSection === 'online'">
-                        <div class="st-group-title">网址导入</div>
-                        <div class="st-btns" v-if="clipboardAvailable">
-                            <p class="st-hint" v-if="clipError" role="alert">{{clipError}}</p>
-                            <button v-if="clipboardWatch===null" @click="readClipboard()" :disabled="clipBusy">{{clipBusy?'正在读取剪贴板监听状态…':'重试读取剪贴板设置'}}</button>
-                            <button v-else role="switch" :aria-checked="clipboardWatch" :disabled="clipBusy" @click="readClipboard(true)">监听剪贴板里的谱面网址并弹窗确认 · {{clipboardWatch?'开':'关'}}</button>
-                        </div>
-                        <p class="st-hint" v-else>剪贴板监听仅在 MyTabs 独立桌面版可用。</p>
                         <div class="st-group-title">播放器设置同步</div>
                         <p v-if="demo" class="st-hint">演示模式仅支持本地设置。</p>
                         <div class="st-btns">
@@ -255,13 +267,25 @@ export default defineComponent({
                         <p class="st-hint">仅影响选谱页。界面音效总开关位于“界面效果”。</p>
                     </template>
                     <template v-else-if="activeSection==='maintenance'">
-                        <div class="st-btns"><button v-if="!demo" @click="refreshLibrary">返回并刷新曲库</button><button @click="restoreDisplay">还原界面偏好</button></div>
+                        <div class="st-btns"><button v-if="!demo" @click="refreshLibrary">返回并刷新曲库</button><button @click="restoreDisplay">还原界面偏好</button><button v-if="dataFolderAvailable" @click="openDataFolder">打开数据目录</button></div>
+                        <section v-if="trashAvailable" class="trash-panel">
+                            <div class="trash-top">
+                                <div><h3>回收站</h3><p>恢复已删除的谱面，或永久清除不再需要的文件。</p></div>
+                                <div class="st-btns"><button :disabled="trashBusy" @click="loadTrash">刷新</button><button class="trash-danger" :disabled="trashBusy || !trashEntries.length" @click="trashAction()">清空回收站</button></div>
+                            </div>
+                            <p v-if="trashError" role="alert" class="trash-error">{{trashError}}</p>
+                            <p v-if="trashBusy && !trashLoaded" class="trash-empty">正在读取…</p>
+                            <p v-else-if="trashLoaded && !trashEntries.length" class="trash-empty">回收站为空</p>
+                            <div v-for="entry in trashEntries" :key="entry.name" class="trash-entry">
+                                <div class="trash-meta"><strong>{{entry.title}}</strong><small>{{entry.artist}} · {{new Date(entry.deletedAt).toLocaleString()}}</small></div>
+                                <div class="st-btns"><button :disabled="trashBusy" @click="trashAction(entry.name)">恢复</button></div>
+                            </div>
+                        </section>
                     </template>
                     <template v-else-if="activeSection==='debug'">
                         <div class="st-row"><b>MyTabs</b><i>{{version}} · {{desktop?'桌面版':'浏览器版'}}</i></div>
                         <div class="st-row"><b>视口</b><i>{{viewport}} · {{ratio}}</i></div>
                         <div class="st-row"><b>系统动画</b><i>{{reduce?'减少动态效果':'正常'}}</i></div>
-                        <div class="st-row"><b>剪贴板接口</b><i>{{clipboardAvailable?'已连接':'不可用'}}</i></div>
                         <div class="st-btns"><button @click="updateWindow">刷新诊断</button></div>
                     </template>
                 </div>
@@ -859,4 +883,13 @@ export default defineComponent({
     .st-row {transition:background-color .16s ease-out}
 }
 @keyframes settings-in {from {opacity:0;transform:translate3d(0,9px,0)}}
+
+.trash-panel{margin-top:24px;padding:18px;border:1px solid rgba(180,160,255,.19);border-radius:14px;background:rgba(20,17,32,.28)}
+.trash-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.trash-top h3{font-size:17px;margin:0 0 5px}.trash-top p{font-size:12px;opacity:.75;margin:0}
+.trash-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(180,160,255,.15)}
+.trash-meta{display:flex;flex-direction:column;gap:3px;overflow:hidden;min-width:0}
+.trash-meta strong,.trash-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trash-meta small{opacity:.66;font-size:11px}.trash-empty{opacity:.65;text-align:center;padding:12px}.trash-error{color:#ff94ae}.trash-danger{color:#ff94ae}
+.trash-panel button:disabled{opacity:.4;cursor:not-allowed}
 </style>

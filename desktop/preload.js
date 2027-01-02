@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld("myTabsNav", {
     goBack: navGoBack,
     canGoBack: navCanGoBack,
     display: value => ipcRenderer.invoke("pulse:display",value),
+    openDataFolder: () => ipcRenderer.invoke("mytabs:open-data-folder"),
     onClosing(callback) {
         const close = () => callback();
         ipcRenderer.on("mytabs:closing",close);

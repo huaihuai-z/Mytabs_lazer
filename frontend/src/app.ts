@@ -1,3 +1,4 @@
+import { isUkuleleTrack } from "../../backend/instruments.mjs";
 import { io } from "socket.io-client";
 import { midiProgramCodeList } from "../../backend/common.ts";
 import { notify } from "@kyvg/vue3-notification";
@@ -40,25 +41,26 @@ export const PREFERRED_INSTRUMENT_PROGRAM_RANGES: Record<"bass" | "guitar", [num
     guitar: [24, 31],
 };
 
-export type PreferredInstrument = "none" | "bass" | "guitar";
+export type PreferredInstrument = "none" | "bass" | "guitar" | "ukulele";
 
 /**
  * Find the first track matching the preferred instrument (bass/guitar),
  * matched by track name or MIDI program range. Returns null when none matches.
  */
 export function findPreferredTrack(
-    tracks: { name?: string; playbackInfo: { program: number } }[],
+    tracks: { name?: string; shortName?: string; staves?: unknown[]; playbackInfo: { program: number } }[],
     preferred: PreferredInstrument,
 ) {
     if (preferred === "none") {
         return null;
     }
+    if (preferred === "ukulele") return tracks.find(isUkuleleTrack) ?? null;
     const [min, max] = PREFERRED_INSTRUMENT_PROGRAM_RANGES[preferred];
     return (
         tracks.find(
             (t) =>
-                (t.name ?? "").toLowerCase().includes(preferred) ||
-                (t.playbackInfo?.program >= min && t.playbackInfo?.program <= max),
+                !isUkuleleTrack(t) && ((t.name ?? "").toLowerCase().includes(preferred) ||
+                (t.playbackInfo?.program >= min && t.playbackInfo?.program <= max)),
         ) ?? null
     );
 }

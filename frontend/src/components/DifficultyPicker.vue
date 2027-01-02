@@ -4,7 +4,7 @@ import {levels,benchVersion} from "./guitarBench.ts";
 import {starColour, difficultyToStars, difficultyLabel} from "../difficulty.js";
 const props=defineProps({modelValue:{type:Number,default:null},analytics:Object,title:String,artist:String,showGuide:Boolean});
 const emit=defineEmits(["update:modelValue","browse"]);
-const reference=computed(()=>props.analytics?.schemaVersion===7 && props.analytics?.score?.totalNotes>0 && Number.isFinite(props.analytics.autoDifficulty)?props.analytics.autoDifficulty:null);
+const reference=computed(()=>props.analytics?.schemaVersion===8 && props.analytics?.score?.totalNotes>0 && Number.isFinite(props.analytics.autoDifficulty)?props.analytics.autoDifficulty:null);
 const metrics=computed(()=>props.analytics?.tracks?.find(t=>t.id===props.analytics.defaultTrack)||props.analytics?.score);
 const current=computed(()=>props.modelValue??reference.value);
 const manual=computed(()=>props.modelValue!==null && props.modelValue!==undefined);
@@ -20,7 +20,7 @@ function adjust(delta){
  if(next!==undefined)emit("update:modelValue",next);
 }
 const benchLevel=computed(()=>{
- if(current.value==null)return null;
+ if(current.value==null || metrics.value?.instrument==='ukulele')return null;
  const star= Math.min(8.75,Math.max(1,Math.round(difficultyToStars(current.value)*4)/4));
  return levels.find(x=>x.stars===star)||null
 });
@@ -61,7 +61,7 @@ const dim=[["技术","technique"],["速度","speed"],["读谱","reading"],["耐�
   <div class="dp-original" v-if="original">同名原曲基准 {{original.stars.toFixed(2)}}★ · 编配可能不同
    <button type="button" @click="emit('update:modelValue',Math.round(original.stars*16/9*100)/100)">采用基准</button>
   </div>
-  <p v-if="reference!=null && !props.analytics?.calibrationVersion" class="dp-warning">此主声部非校准吉他声部，保留原模型；基准仅供对照。</p>
+  <p v-if="reference!=null && !props.analytics?.calibrationVersion" class="dp-warning">{{metrics?.instrument==='ukulele'?'尤克里里暂用通用估分，不套用吉他难度基准。':'此主声部非校准吉他声部，保留原模型；基准仅供对照。'}}</p>
   <p v-if="reference!=null&&metrics?.confidence<.5" class="dp-warning">谱面样本较少，建议手动核对。</p>
   <div v-if="reference!=null&&metrics?.breakdown" class="dp-metrics"><div v-for="[name,key] in dim" :key="key" :title="String(metrics.breakdown[key])"><span>{{name}}</span><div class="dp-meter"><i :style="{width:Math.min(100,Math.max(0,Number(metrics.breakdown[key])*100/100))+'%'}"></i></div></div></div>
   <div class="dp-controls">

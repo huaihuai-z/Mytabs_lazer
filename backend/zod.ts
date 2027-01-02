@@ -25,8 +25,8 @@ export const TabInfoSchema = z.object({
     // config.json files parse fine.
     analytics:z.any().optional(),
     lastAccessAt: z.iso.datetime().optional(),
-    // 吉他难度 0–18（可选，旧 config.json 没有该字段也能正常解析）。
-    // 锚点：小星星=0、晴天=1、Stairway to Heaven / Hotel California=6。
+    // 吉他难度 0–15.99（可选，旧 config.json 没有该字段也能正常解析）。
+    // 内部难度 = 星级 × 16/9；参考锚点以吉他难度基准为准。
     ratingSource:z.enum(["auto","manual"]).optional(),
     difficulty: z.number().min(0).max(15.99).optional(),
 });
@@ -36,7 +36,7 @@ export const UpdateTabInfoSchema = z.object({
     title,
     artist,
     public: isPublic,
-    // undefined = 不改动；null = 清除评级；0–18 = 设定难度
+    // undefined = 不改动；null = 清除评级；0–15.99 = 设定难度
     ratingSource:z.enum(["auto","manual"]).optional(),
     difficulty: z.number().min(0).max(15.99).nullable().optional(),
 });

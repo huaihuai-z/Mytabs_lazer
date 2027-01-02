@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 [assembly:AssemblyTitle("Mytabs Lazer")]
 [assembly:AssemblyProduct("Mytabs Lazer")]
 [assembly:AssemblyDescription("Mytabs Lazer")]
-[assembly:AssemblyVersion("0.71.0.0")]
+[assembly:AssemblyVersion("0.71.1.0")]
 class Wizard:Form {
  const string Brand="Mytabs Lazer",Exe="Mytabs Lazer.exe";
  const int W=888,H=544;
@@ -71,7 +71,7 @@ class Wizard:Form {
    g.DrawImage(img,new Rectangle(70,131,190,190));
   }
   TextAt(g,Brand,0,338,330,48,30,White,true,true,true);
-  TextAt(g,"0.71.0    /    Windows x64",0,389,330,25,14,Soft,false,true,true);
+  TextAt(g,"0.71.1    /    Windows x64",0,389,330,25,14,Soft,false,true,true);
   g.Restore(state);
  }
  RectangleF Box(int n){
@@ -258,8 +258,7 @@ class Wizard:Form {
      show(95,"正在检查曲库与应用文件");
      if(!File.Exists(Path.Combine(stage,Exe))||!File.Exists(Path.Combine(stage,@"resources\backend\mytabs-server.exe")))throw new InvalidDataException("缺少应用程序文件。");
      string collection=Path.Combine(stage,@"resources\collection");
-     var scores=Directory.GetDirectories(collection);
-     if(scores.Length==0)throw new InvalidDataException("曲库文件不完整。");
+     var scores=Directory.Exists(collection)?Directory.GetDirectories(collection):new string[0];
      foreach(string p in scores){
       if(!File.Exists(Path.Combine(p,"config.json"))||!Directory.GetFiles(p,"tab.gp*").Any())throw new InvalidDataException("曲库文件不完整。");
      }

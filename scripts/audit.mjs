@@ -6,7 +6,7 @@ assert(files.includes('LICENSE') && files.includes('frontend/deno.lock') && file
 const allowed=new Set(['extra/empty-bass.gp','extra/empty-guitar.gp','frontend/public/soundfont/sonivox.sf2',
   'frontend/public/font/Bravura.woff2','frontend/public/icon.png','frontend/public/favicon.ico',
   'docs/media/tuner.png','docs/media/studio.webp','docs/media/intro.webp','docs/media/fast.webp','docs/media/sections.webp',
-  'docs/media/browse.webp','docs/media/collection.png','docs/media/import.png',
+  'docs/media/browse.webp','docs/media/collection.png','docs/media/import.png','docs/media/fretboard.webp',
   'livegp/src/icon-192.png','livegp/src/icon-512.png','livegp/src/author.png','docs/media/score.png','docs/media/play.webp','docs/media/rating.webp']);
 for(const file of files){
   assert(!/(^|\/)(?:data|node_modules|dist|out|covers|osu|\.env[^/]*|\.cache)(?:\/|$)/i.test(file),file);
